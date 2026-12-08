@@ -6,5 +6,5 @@ internal static class KustoContainerImageTags
 
     public const string MarinerLinuxImage = "azuredataexplorer/kustainer-linux";
 
-    public const string DefaultTag = "2026.03.16.1116-2611-994a3c9-master";
+    public const string DefaultTag = "2026.12.08.0745-2649-8492a0d-master";
 }
