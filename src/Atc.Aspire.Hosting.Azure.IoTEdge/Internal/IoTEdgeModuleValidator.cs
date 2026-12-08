@@ -59,10 +59,12 @@ internal static class IoTEdgeModuleValidator
             return null;
         }
 
-        return string.Equals(
+        var isSameRepository = string.Equals(
             ContainerImageName.GetRepository(manifestImage),
             ContainerImageName.GetRepository(containerImageReference),
-            StringComparison.Ordinal)
+            StringComparison.Ordinal);
+
+        return isSameRepository
             ? null
             : manifestImage;
     }

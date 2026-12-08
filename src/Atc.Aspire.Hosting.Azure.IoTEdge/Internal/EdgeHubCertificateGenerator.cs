@@ -172,6 +172,7 @@ internal static class EdgeHubCertificateGenerator
         request.CertificateExtensions.Add(X509AuthorityKeyIdentifierExtension.CreateFromCertificate(issuer, includeKeyIdentifier: true, includeIssuerAndSerial: false));
 
         var subjectAlternativeNames = new SubjectAlternativeNameBuilder();
+
         foreach (var hostName in hostNames.Distinct(StringComparer.OrdinalIgnoreCase))
         {
             subjectAlternativeNames.AddDnsName(hostName);

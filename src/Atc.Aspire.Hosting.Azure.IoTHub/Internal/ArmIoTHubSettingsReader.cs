@@ -36,6 +36,7 @@ internal sealed partial class ArmIoTHubSettingsReader(TokenCredential credential
             var hub = (await arm.GetIotHubDescriptionResource(resourceId).GetAsync(cancellationToken)).Value;
 
             var consumerGroups = new List<string>();
+
             await foreach (var consumerGroup in hub.GetEventHubConsumerGroupInfos(IoTHubSetupCheck.BuiltInEndpointName).GetAllAsync(cancellationToken))
             {
                 consumerGroups.Add(consumerGroup.Data.Name);
@@ -118,10 +119,13 @@ internal sealed partial class ArmIoTHubSettingsReader(TokenCredential credential
 
         using var rows = JsonDocument.Parse(result.Value.Data.ToString());
 
-        return rows.RootElement.GetArrayLength() > 0 &&
-               rows.RootElement[0].GetProperty("id").GetString() is { } id
-            ? new ResourceIdentifier(id)
+        var id = rows.RootElement.GetArrayLength() > 0
+            ? rows.RootElement[0].GetProperty("id").GetString()
             : null;
+
+        return id is null
+            ? null
+            : new ResourceIdentifier(id);
     }
 
     /// <summary>

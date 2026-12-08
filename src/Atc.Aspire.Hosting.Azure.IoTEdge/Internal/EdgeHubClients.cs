@@ -25,6 +25,7 @@ internal static class EdgeHubClients
         ArgumentException.ThrowIfNullOrEmpty(deviceId);
 
         var states = new Dictionary<string, string>(StringComparer.Ordinal);
+
         if (string.IsNullOrWhiteSpace(reportedPropertiesJson))
         {
             return states;
@@ -41,6 +42,7 @@ internal static class EdgeHubClients
             }
 
             var prefix = deviceId + "/";
+
             foreach (var client in clients.EnumerateObject())
             {
                 if (!client.Name.StartsWith(prefix, StringComparison.Ordinal) ||

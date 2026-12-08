@@ -207,6 +207,7 @@ public static partial class KustoHostingExtensions
             }
 
             using var adminProvider = KustoClientFactory.CreateCslAdminProvider(kcsb);
+
             foreach (var kustoDatabase in res.Databases)
             {
                 await CreateDatabaseAsync(adminProvider, kustoDatabase, evt.Services, ct).ConfigureAwait(false);

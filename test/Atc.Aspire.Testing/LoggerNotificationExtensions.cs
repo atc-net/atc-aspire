@@ -93,6 +93,7 @@ public static class LoggerNotificationExtensions
         CancellationToken cancellationToken = default)
     {
         var table = logTexts.ToList();
+
         try
         {
             await app.WaitForTextAsync((log) =>

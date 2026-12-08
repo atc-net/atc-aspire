@@ -584,6 +584,7 @@ public static partial class IoTEdgeDeviceBuilderExtensions
         var commands = services.GetRequiredService<ResourceCommandService>();
         var stopped = new List<string>();
         var notStopped = new List<string>();
+
         foreach (var dependent in dependents)
         {
             // Aspire holds a Stop for a Waiting resource until the wait is over, which may be never.
