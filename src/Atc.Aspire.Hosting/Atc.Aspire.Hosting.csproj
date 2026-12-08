@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <PackageId>Atc.Aspire.Hosting</PackageId>
+    <PackageTags>aspire;hosting;apphost;external-service</PackageTags>
+    <Description>General-purpose extension methods for the Aspire AppHost: external services with a selectable target, and references to resources that are waited for.</Description>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <IsPackable>true</IsPackable>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <None Include="README.md" Pack="true" PackagePath="\" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Aspire.Hosting" Version="13.6.5" />
+  </ItemGroup>
+
+</Project>

@@ -16,6 +16,15 @@
         "Directory.Build.props"
       ]
     },
+    "src/Atc.Aspire.Hosting": {
+      "component": "Atc.Aspire.Hosting",
+      "release-type": "simple",
+      "changelog-path": "CHANGELOG.md",
+      "pull-request-title-pattern": "chore(hosting): release version ${version}",
+      "extra-files": [
+        "Directory.Build.props"
+      ]
+    },
     "src/Atc.Aspire.Hosting.Azure.Kusto": {
       "component": "Atc.Aspire.Hosting.Azure.Kusto",
       "release-type": "simple",
