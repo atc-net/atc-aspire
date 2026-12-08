@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.5.2](https://github.com/atc-net/atc-aspire/compare/Atc.Aspire.Hosting.Azure.Kusto@v1.5.1...Atc.Aspire.Hosting.Azure.Kusto@v1.5.2) (2026-12-08)
+
+
+### Upgrades
+
+* **deps:** upgrade Aspire to 13.6.5 ([bd2bc21](https://github.com/atc-net/atc-aspire/commit/bd2bc217620145db9a549538d59cc3858f52761a))
+
+
+### Bug fixes
+
+* **kusto-hosting:** update the default Kusto emulator image to 2026.12.08.0745-2649-8492a0d-master ([df222a2](https://github.com/atc-net/atc-aspire/commit/df222a28d09fbc6183f6bca46a1cce8326d673f5))
+
 ## [1.5.1](https://github.com/atc-net/atc-aspire/compare/Atc.Aspire.Hosting.Azure.Kusto@v1.5.0...Atc.Aspire.Hosting.Azure.Kusto@v1.5.1) (2026-11-02)
 
 
