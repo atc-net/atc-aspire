@@ -3,6 +3,10 @@ namespace Aspire.Hosting.Testing;
 /// <summary>
 /// A background service that watches resource logs and forwards them to the host's <see cref="ILogger"/> infrastructure.
 /// </summary>
+/// <param name="resourceNotificationService">Notifies which resources there are.</param>
+/// <param name="resourceLoggerService">Gives the log lines of each resource.</param>
+/// <param name="hostEnvironment">The environment, whose application name is the prefix of the logger categories.</param>
+/// <param name="loggerFactory">Creates the loggers the log lines are forwarded to.</param>
 internal sealed class ResourceLoggerForwarderService(
     ResourceNotificationService resourceNotificationService,
     ResourceLoggerService resourceLoggerService,
@@ -56,6 +60,7 @@ internal sealed class ResourceLoggerForwarderService(
         {
             var applicationName = hostEnvironment.ApplicationName;
             var logger = loggerFactory.CreateLogger($"{applicationName}.Resources.{resource.Name}");
+
             await foreach (var logEvent in resourceLoggerService.WatchAsync(resourceId).WithCancellation(cancellationToken).ConfigureAwait(false))
             {
                 foreach (var line in logEvent)

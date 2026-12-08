@@ -3,6 +3,7 @@ namespace Atc.Aspire.Hosting.Azure.IoTHub.Tests;
 /// <summary>
 /// An Event Hub sender that keeps what it is sent, so a test can wait for the events it expects.
 /// </summary>
+/// <param name="eventHubName">The name of the Event Hub the sender sends to.</param>
 internal sealed class FakeEventHubSender(string eventHubName) : IEventHubSender
 {
     private readonly Channel<(EventData EventData, string? PartitionKey)> sent = Channel.CreateUnbounded<(EventData, string?)>();

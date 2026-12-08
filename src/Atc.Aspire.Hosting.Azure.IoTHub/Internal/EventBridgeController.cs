@@ -202,6 +202,7 @@ internal sealed partial class EventBridgeController : IAsyncDisposable
             if (!result.IsComplete)
             {
                 var missing = DescribeMissing(result);
+
                 if (result.BlockedReason is not null)
                 {
                     return SetupFailed(
@@ -292,6 +293,7 @@ internal sealed partial class EventBridgeController : IAsyncDisposable
 
         var iotHub = await GetIoTHubAsync();
         var deviceIds = await GetDeviceIdsAsync();
+
         if (!await CheckSetupAsync(iotHub))
         {
             return;
@@ -305,6 +307,7 @@ internal sealed partial class EventBridgeController : IAsyncDisposable
         // One sender per Event Hub, which kinds of events forwarded to the same Event Hub share.
         // Each is kept as soon as it is created, so a failed start closes the ones created before.
         var sendersBySource = new Dictionary<IoTHubEventSource, IEventHubSender>();
+
         foreach (var (source, eventHub) in resource.Targets)
         {
             if (!sendersByEventHub.TryGetValue(eventHub, out var sender))
@@ -365,6 +368,7 @@ internal sealed partial class EventBridgeController : IAsyncDisposable
         }
 
         var deviceIds = new HashSet<string>(StringComparer.Ordinal);
+
         foreach (var parameter in resource.DeviceIdParameters)
         {
             var deviceId = await parameter.GetValueAsync(stopping);

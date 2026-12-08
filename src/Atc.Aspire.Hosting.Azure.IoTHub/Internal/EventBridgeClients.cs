@@ -79,7 +79,7 @@ internal static class EventBridgeClients
                 .ReadEventsFromPartitionAsync(partitionId, position, cancellationToken)
                 .Where(partitionEvent => partitionEvent.Data is not null);
 
-            await foreach (var partitionEvent in partitionEvents)
+            await foreach (var partitionEvent in partitionEvents.WithCancellation(cancellationToken))
             {
                 yield return partitionEvent.Data;
             }

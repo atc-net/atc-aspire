@@ -1,8 +1,8 @@
 namespace Atc.Aspire.Hosting.Azure.IoTEdge.Internal;
 
-/// <summary>
+/// <content>
 /// IoTEdgeDeviceProvisioner LoggerMessages.
-/// </summary>
+/// </content>
 internal sealed partial class IoTEdgeDeviceProvisioner
 {
     private readonly ILogger logger;

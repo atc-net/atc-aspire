@@ -21,6 +21,7 @@ internal static class DesiredPropertiesPatch
         ArgumentException.ThrowIfNullOrEmpty(desiredProperties);
 
         var patch = JsonNode.Parse(desiredProperties)!.AsObject();
+
         if (JsonNode.Parse(currentDesiredProperties) is JsonObject current)
         {
             RemoveMissingProperties(current, patch);

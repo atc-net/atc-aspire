@@ -79,6 +79,7 @@ internal sealed record DeploymentManifest(
         JsonObject modulesContent)
     {
         var routes = new Dictionary<string, string>(StringComparer.Ordinal);
+
         if (modulesContent[EdgeHubConstants.ModuleId]?[PropertyNames.Manifest.PropertiesDesired]?[PropertyNames.Manifest.Routes] is not JsonObject routesNode)
         {
             return routes;
@@ -119,6 +120,7 @@ internal sealed record DeploymentManifest(
         JsonObject modulesContent)
     {
         var images = new Dictionary<string, string>(StringComparer.Ordinal);
+
         if (modulesContent[EdgeAgentConstants.ModuleId]?[PropertyNames.Manifest.PropertiesDesired]?[PropertyNames.Modules] is not JsonObject modulesNode)
         {
             return images;
@@ -141,6 +143,7 @@ internal sealed record DeploymentManifest(
         JsonObject modulesContent)
     {
         var desiredProperties = new Dictionary<string, string>(StringComparer.Ordinal);
+
         foreach (var (moduleId, value) in modulesContent)
         {
             if (moduleId.StartsWith('$') ||

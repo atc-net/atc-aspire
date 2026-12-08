@@ -354,6 +354,7 @@ public static partial class IoTEdgeModuleBuilderExtensions
             }
 
             var waitedSeconds = (int)(ConnectionCheckInterval * ConnectionCheckAttempts).TotalSeconds;
+
             if (module.Device.EdgeHub is not null)
             {
                 logger.LogModuleNotConnectedToEdgeHub(module.ModuleId, waitedSeconds);
