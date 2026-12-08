@@ -7,6 +7,7 @@ This repository contains various host and client integration packages for [Aspir
 - [Introduction](#introduction)
 - [Table of Content](#table-of-content)
 - [Hosting integrations](#hosting-integrations)
+  - [Atc.Aspire.Hosting](#atcaspirehosting)
   - [Atc.Aspire.Hosting.Azure.Kusto](#atcaspirehostingazurekusto)
   - [Atc.Aspire.Hosting.Azure.IoTEdge](#atcaspirehostingazureiotedge)
   - [Atc.Aspire.Hosting.Azure.IoTHub](#atcaspirehostingazureiothub)
@@ -16,6 +17,14 @@ This repository contains various host and client integration packages for [Aspir
 - [How to contribute](#how-to-contribute)
 
 # Hosting integrations
+
+## Atc.Aspire.Hosting
+
+[![NuGet Version](https://img.shields.io/nuget/v/atc.aspire.hosting.svg?logo=nuget&style=for-the-badge)](https://www.nuget.org/packages/atc.aspire.hosting)
+
+The `Atc.Aspire.Hosting` package has general-purpose extension methods for the Aspire AppHost: external services whose target, e.g. a local instance or a shared environment, is chosen when the AppHost starts, and references to resources that are waited for.
+
+Read more in the package [README.md](./src/Atc.Aspire.Hosting/README.md)
 
 ## Atc.Aspire.Hosting.Azure.Kusto
 
