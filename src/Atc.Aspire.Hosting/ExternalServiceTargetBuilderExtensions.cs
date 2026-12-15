@@ -84,7 +84,7 @@ public static class ExternalServiceTargetBuilderExtensions
     /// <summary>
     /// References an external service from a resource: it adds the service discovery reference,
     /// sets the <c>{serviceClientSectionName}__BaseAddress</c> environment variable to the external service's URL,
-    /// and by default shows the external service as a child of the resource on the dashboard.
+    /// and can show the external service as a child of the resource on the dashboard.
     /// </summary>
     /// <remarks>
     /// The resource doesn't wait for the external service, so a stopped or unhealthy external service doesn't block startup.
@@ -98,7 +98,7 @@ public static class ExternalServiceTargetBuilderExtensions
     /// </param>
     /// <param name="showAsChild">
     /// Whether to show the external service as a child of the resource on the dashboard.
-    /// A resource is shown under one parent only, so pass <see langword="false"/> for all but one of the resources
+    /// A resource is shown under one parent only, so pass <see langword="true"/> for at most one of the resources
     /// that reference the same external service.
     /// </param>
     /// <returns>The resource builder.</returns>
@@ -106,7 +106,7 @@ public static class ExternalServiceTargetBuilderExtensions
         this IResourceBuilder<T> builder,
         IResourceBuilder<ExternalServiceResource> externalService,
         string serviceClientSectionName,
-        bool showAsChild = true)
+        bool showAsChild = false)
         where T : IResourceWithEnvironment
     {
         ArgumentNullException.ThrowIfNull(builder);
