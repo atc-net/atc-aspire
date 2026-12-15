@@ -79,7 +79,7 @@ A target's URL must be an absolute `http` or `https` URL. With a single target, 
 
 - It adds the service discovery reference (`services__{name}__...`), as `WithReference` does.
 - It sets `{serviceClientSectionName}__BaseAddress` to the external service's URL, e.g. `CatalogServiceClient__BaseAddress`, for a client bound to the `CatalogServiceClient` configuration section.
-- It shows the external service as a child of the resource on the dashboard. A resource has one parent only, so when several resources reference the same external service, pass `showAsChild: false` for all but one.
+- With `showAsChild: true`, it shows the external service as a child of the resource on the dashboard. A resource has one parent only, so when several resources reference the same external service, pass `showAsChild: true` for at most one of them.
 
 ```csharp
 builder
@@ -88,7 +88,7 @@ builder
 
 builder
     .AddAzureFunctionsProject<Projects.Functions>("functions")
-    .WithExternalServiceReference(catalog, "CatalogServiceClient", showAsChild: false);
+    .WithExternalServiceReference(catalog, "CatalogServiceClient", showAsChild: true);
 ```
 
 The resource doesn't wait for the external service. A local instance that isn't running, or a shared environment that is down, doesn't stop the resource from starting; the dashboard shows the external service as unhealthy.
@@ -125,7 +125,7 @@ The connection string is named after the source resource, or `connectionName` wh
 | Method | Description |
 |---|---|
 | `AddExternalServiceWithTargets(name, parameterName, displayName, params ExternalServiceTarget[] targets)` | Adds an external service whose URL is chosen between the targets when the AppHost starts. |
-| `WithExternalServiceReference(externalService, serviceClientSectionName, showAsChild = true)` | References the external service and sets `{serviceClientSectionName}__BaseAddress`. |
+| `WithExternalServiceReference(externalService, serviceClientSectionName, showAsChild = false)` | References the external service and sets `{serviceClientSectionName}__BaseAddress`. |
 | `WithReferenceAndWaitFor(source, connectionName = null)` | References a resource with a connection string and waits for it. |
 
 `ExternalServiceTarget(string Name, Uri Url)` is a target. It also has a constructor that takes the URL as a string.

@@ -228,7 +228,7 @@ public sealed class ExternalServiceTargetBuilderExtensionsTests
     }
 
     [Fact]
-    public void WithExternalServiceReference_Defaults_ShowsTheExternalServiceAsAChild()
+    public void WithExternalServiceReference_ShownAsChild_ShowsTheExternalServiceAsAChild()
     {
         // Arrange
         var builder = DistributedApplication.CreateBuilder();
@@ -237,7 +237,7 @@ public sealed class ExternalServiceTargetBuilderExtensionsTests
         // Act
         var consumer = builder
             .AddContainer("consumer", "consumer-image")
-            .WithExternalServiceReference(catalog, "CatalogServiceClient");
+            .WithExternalServiceReference(catalog, "CatalogServiceClient", showAsChild: true);
 
         // Assert
         catalog.Resource.Annotations.OfType<ResourceRelationshipAnnotation>()
@@ -246,7 +246,7 @@ public sealed class ExternalServiceTargetBuilderExtensionsTests
     }
 
     [Fact]
-    public void WithExternalServiceReference_NotShownAsChild_AddsNoParent()
+    public void WithExternalServiceReference_Defaults_AddsNoParent()
     {
         // Arrange
         var builder = DistributedApplication.CreateBuilder();
@@ -255,7 +255,7 @@ public sealed class ExternalServiceTargetBuilderExtensionsTests
         // Act
         builder
             .AddContainer("consumer", "consumer-image")
-            .WithExternalServiceReference(catalog, "CatalogServiceClient", showAsChild: false);
+            .WithExternalServiceReference(catalog, "CatalogServiceClient");
 
         // Assert
         catalog.Resource.Annotations.OfType<ResourceRelationshipAnnotation>()
