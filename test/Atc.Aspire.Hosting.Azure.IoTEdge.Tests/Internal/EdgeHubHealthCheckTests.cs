@@ -94,7 +94,9 @@ public sealed class EdgeHubHealthCheckTests : IDisposable
         using var client = await listener.AcceptTcpClientAsync(cancellationToken);
     }
 
-    // Like edgeHub: presents the server certificate together with the intermediate CA from the chain file.
+    /// <summary>
+    /// Like edgeHub: presents the server certificate together with the intermediate CA from the chain file.
+    /// </summary>
     private static async Task AcceptTlsAsync(
         TcpListener listener,
         EdgeHubCertificateFiles serverCertificates,

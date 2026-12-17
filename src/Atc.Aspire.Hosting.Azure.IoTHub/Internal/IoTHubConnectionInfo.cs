@@ -55,7 +55,10 @@ internal sealed record IoTHubConnectionInfo(
             key);
     }
 
-    // The key is left out, so the connection string can be logged or shown without it.
+    /// <summary>
+    /// The key is left out, so the connection string can be logged or shown without it.
+    /// </summary>
+    /// <returns>The connection string without its key.</returns>
     public override string ToString()
         => $"HostName={HostName};SharedAccessKeyName={SharedAccessKeyName}";
 

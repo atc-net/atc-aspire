@@ -2,8 +2,10 @@ namespace Atc.Aspire.Hosting.Azure.IoTHub.Tests;
 
 public sealed class IoTHubEventBridgeStartTests : IAsyncDisposable
 {
-    // A well-formed connection string; the bridge reads through the fake reader, not from IoT Hub.
-    // The key is built at runtime, so the source holds nothing that secret scanners take for a real connection string.
+    /// <summary>
+    /// A well-formed connection string; the bridge reads through the fake reader, not from IoT Hub.
+    /// The key is built at runtime, so the source holds nothing that secret scanners take for a real connection string.
+    /// </summary>
     private static readonly string ConnectionString =
         $"HostName=myhub.azure-devices.net;SharedAccessKeyName=service;SharedAccessKey={Convert.ToBase64String(new byte[32])}";
 

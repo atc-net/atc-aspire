@@ -5,8 +5,10 @@ namespace Atc.Aspire.Hosting.Azure.IoTEdge.Internal;
 /// </summary>
 internal static class IoTEdgeModuleValidator
 {
-    // Library keys in project.assets.json are "<name>/<version>". The slash matches "Microsoft.Azure.Devices.Client/1.42.3"
-    // but not another package whose name starts the same, e.g. "Microsoft.Azure.Devices.Client.Extensions/1.0.0".
+    /// <summary>
+    /// Library keys in project.assets.json are "&lt;name&gt;/&lt;version&gt;". The slash matches "Microsoft.Azure.Devices.Client/1.42.3"
+    /// but not another package whose name starts the same, e.g. "Microsoft.Azure.Devices.Client.Extensions/1.0.0".
+    /// </summary>
     private const string DeviceSdkLibraryPrefix = "Microsoft.Azure.Devices.Client/";
 
     /// <summary>

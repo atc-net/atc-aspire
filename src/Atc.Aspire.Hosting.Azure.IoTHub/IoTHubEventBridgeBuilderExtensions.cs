@@ -350,7 +350,9 @@ public static class IoTHubEventBridgeBuilderExtensions
         return result is { Canceled: false, Data: true };
     }
 
-    // The setup helps when the hub misses something, or when the check at start couldn't read the hub.
+    /// <summary>
+    /// The setup helps when the hub misses something, or when the check at start couldn't read the hub.
+    /// </summary>
     private static bool NeedsSetup(UpdateCommandStateContext context)
         => IsInState(context, EventBridgeController.WaitingForSetupState) ||
            (context.ResourceSnapshot.Properties.FirstOrDefault(x => x.Name == EventBridgeController.PropertyNames.Setup)?.Value is string setup &&

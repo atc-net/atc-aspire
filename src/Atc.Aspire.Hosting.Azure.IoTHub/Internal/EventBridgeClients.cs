@@ -50,8 +50,10 @@ internal static class EventBridgeClients
         IoTHubReaderOptions options,
         string connectionString) : IIoTHubEventReader
     {
-        // EventHubConnectionOptions.Proxy is left unset on purpose: WebSockets then use the system's proxy settings
-        // (the HTTPS_PROXY environment variable, otherwise Windows' proxy settings).
+        /// <summary>
+        /// EventHubConnectionOptions.Proxy is left unset on purpose: WebSockets then use the system's proxy settings
+        /// (the HTTPS_PROXY environment variable, otherwise Windows' proxy settings).
+        /// </summary>
         private readonly EventHubConsumerClient client = new(
             options.ConsumerGroup,
             connectionString,

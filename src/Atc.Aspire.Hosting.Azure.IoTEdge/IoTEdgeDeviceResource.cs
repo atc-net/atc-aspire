@@ -6,7 +6,9 @@ namespace Atc.Aspire.Hosting.Azure.IoTEdge;
 /// </summary>
 public sealed class IoTEdgeDeviceResource : Resource, IResourceWithWaitSupport
 {
-    // Every IoT Hub read counts against the daily quota, so the modules of a device share one read per check round.
+    /// <summary>
+    /// Every IoT Hub read counts against the daily quota, so the modules of a device share one read per check round.
+    /// </summary>
     private static readonly TimeSpan ConnectionStatesCacheDuration = TimeSpan.FromSeconds(5);
 
     private readonly TaskCompletionSource<IoTEdgeDeviceIdentity> provisioning = new(TaskCreationOptions.RunContinuationsAsynchronously);

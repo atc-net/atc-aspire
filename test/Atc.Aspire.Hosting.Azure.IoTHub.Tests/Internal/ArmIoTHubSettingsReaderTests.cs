@@ -65,7 +65,9 @@ public sealed class ArmIoTHubSettingsReaderTests
         result.NotVerifiedReason.Should().Be($"'{hubName}' isn't an IoT Hub name.");
     }
 
-    // Fails the test if anything tries to sign in.
+    /// <summary>
+    /// Fails the test if anything tries to sign in.
+    /// </summary>
     private sealed class UnusableCredential : TokenCredential
     {
         public override AccessToken GetToken(
