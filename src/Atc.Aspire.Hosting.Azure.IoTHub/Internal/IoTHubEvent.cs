@@ -12,7 +12,9 @@ internal static class IoTHubEvent
     public const string ModuleIdPropertyName = "moduleId";
     public const string OperationTypePropertyName = "opType";
 
-    // Annotations an Event Hub sets on the events it holds: their position there (sequence number, offset, enqueued time).
+    /// <summary>
+    /// Annotations an Event Hub sets on the events it holds: their position there (sequence number, offset, enqueued time).
+    /// </summary>
     private const string BrokerAnnotationPrefix = "x-opt-";
 
     /// <summary>

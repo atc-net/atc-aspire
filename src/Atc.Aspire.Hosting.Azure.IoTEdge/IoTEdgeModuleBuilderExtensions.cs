@@ -19,7 +19,9 @@ public static partial class IoTEdgeModuleBuilderExtensions
     private const string DevelopmentEnvironmentName = "Development";
     private static readonly string[] EnvironmentNameVariables = ["DOTNET_ENVIRONMENT", "ASPNETCORE_ENVIRONMENT"];
 
-    // A module start costs at most a few IoT Hub reads: one per round, shared by the modules of a device.
+    /// <summary>
+    /// A module start costs at most a few IoT Hub reads: one per round, shared by the modules of a device.
+    /// </summary>
     private static readonly TimeSpan ConnectionCheckInterval = TimeSpan.FromSeconds(10);
 
     /// <summary>

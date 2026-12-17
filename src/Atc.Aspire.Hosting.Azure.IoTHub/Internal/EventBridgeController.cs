@@ -10,11 +10,15 @@ internal sealed partial class EventBridgeController : IAsyncDisposable
     public const string WaitingForSetupState = "Waiting for IoT Hub setup";
     public const string NotVerifiedPrefix = "Not verified: ";
 
-    // Events of devices that start with the AppHost may be raised just before the bridge reads its first event.
+    /// <summary>
+    /// Events of devices that start with the AppHost may be raised just before the bridge reads its first event.
+    /// </summary>
     private static readonly TimeSpan StartTimeMargin = TimeSpan.FromSeconds(30);
     private static readonly TimeSpan CountsInterval = TimeSpan.FromSeconds(1);
 
-    // Signing in and reading the hub take a few seconds; an unreachable Azure mustn't hold up the start for long.
+    /// <summary>
+    /// Signing in and reading the hub take a few seconds; an unreachable Azure mustn't hold up the start for long.
+    /// </summary>
     private static readonly TimeSpan SetupCheckTimeout = TimeSpan.FromSeconds(30);
 
     private readonly IoTHubEventBridgeResource resource;
@@ -358,8 +362,10 @@ internal sealed partial class EventBridgeController : IAsyncDisposable
         return IoTHubConnectionInfo.Parse(connectionString);
     }
 
-    // The devices to forward, or null for all devices.
-    // A parameter's value is read at start, because the dashboard may ask the developer for it only then.
+    /// <summary>
+    /// The devices to forward, or null for all devices.
+    /// A parameter's value is read at start, because the dashboard may ask the developer for it only then.
+    /// </summary>
     private async Task<IReadOnlySet<string>?> GetDeviceIdsAsync()
     {
         if (resource.DeviceIdParameters.Count == 0)
@@ -383,7 +389,9 @@ internal sealed partial class EventBridgeController : IAsyncDisposable
         return deviceIds.ToFrozenSet(StringComparer.Ordinal);
     }
 
-    // False when the hub lacks something the bridge needs: the bridge then waits for the hub's setup instead of starting.
+    /// <summary>
+    /// False when the hub lacks something the bridge needs: the bridge then waits for the hub's setup instead of starting.
+    /// </summary>
     private async Task<bool> CheckSetupAsync(IoTHubConnectionInfo iotHub)
     {
         waitingForSetup = false;
@@ -429,7 +437,9 @@ internal sealed partial class EventBridgeController : IAsyncDisposable
         return false;
     }
 
-    // Throws when the hub's settings can't be read: the setup can't go on without them.
+    /// <summary>
+    /// Throws when the hub's settings can't be read: the setup can't go on without them.
+    /// </summary>
     private async Task<IoTHubSetupResult> CheckForSetupAsync(
         IoTHubConnectionInfo iotHub,
         CancellationToken cancellationToken)

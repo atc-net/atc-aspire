@@ -2,8 +2,10 @@ namespace Atc.Aspire.Hosting.Azure.IoTEdge.Tests;
 
 public sealed class IoTEdgeDeviceStartTests : IDisposable
 {
-    // A well-formed connection string; the tests fail before anything calls IoT Hub.
-    // The key is built at runtime, so the source holds nothing that secret scanners take for a real connection string.
+    /// <summary>
+    /// A well-formed connection string; the tests fail before anything calls IoT Hub.
+    /// The key is built at runtime, so the source holds nothing that secret scanners take for a real connection string.
+    /// </summary>
     private static readonly string ConnectionString =
         $"HostName=myhub.azure-devices.net;SharedAccessKeyName=iothubowner;SharedAccessKey={Convert.ToBase64String(new byte[32])}";
 

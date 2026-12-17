@@ -48,7 +48,9 @@ internal static class IoTHubSetupChanges
         return changed;
     }
 
-    // A route of the bridge's name left from an earlier setup, e.g. disabled since, is set again instead of added twice.
+    /// <summary>
+    /// A route of the bridge's name left from an earlier setup, e.g. disabled since, is set again instead of added twice.
+    /// </summary>
     private static void SetRoute(
         IotHubRoutingProperties routing,
         string name,
@@ -72,7 +74,9 @@ internal static class IoTHubSetupChanges
         route.EndpointNames.Add(IoTHubSetupCheck.BuiltInEndpointName);
     }
 
-    // The fallback route can only send to the built-in endpoint.
+    /// <summary>
+    /// The fallback route can only send to the built-in endpoint.
+    /// </summary>
     private static void SetFallbackRoute(IotHubRoutingProperties routing)
     {
         var fallback = routing.FallbackRoute ??= new IotHubFallbackRouteProperties(

@@ -2,7 +2,9 @@ namespace Atc.Aspire.Hosting.Azure.IoTHub.Tests.Internal;
 
 public sealed class IoTHubConnectionInfoTests
 {
-    // The key is built at runtime, so the source holds nothing that secret scanners take for a real connection string.
+    /// <summary>
+    /// The key is built at runtime, so the source holds nothing that secret scanners take for a real connection string.
+    /// </summary>
     private static readonly string Key = Convert.ToBase64String(new byte[32]);
 
     [Fact]

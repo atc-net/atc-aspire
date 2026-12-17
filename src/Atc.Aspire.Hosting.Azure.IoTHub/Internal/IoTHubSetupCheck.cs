@@ -93,7 +93,9 @@ internal static class IoTHubSetupCheck
             _ => throw new ArgumentOutOfRangeException(nameof(source), source, message: null),
         };
 
-    // A hub in use, e.g. a shared DEV hub, must not be changed: its routes may be managed elsewhere, and others read it.
+    /// <summary>
+    /// A hub in use, e.g. a shared DEV hub, must not be changed: its routes may be managed elsewhere, and others read it.
+    /// </summary>
     private static string? GetBlockedReason(
         IoTHubSettings settings,
         string consumerGroup)

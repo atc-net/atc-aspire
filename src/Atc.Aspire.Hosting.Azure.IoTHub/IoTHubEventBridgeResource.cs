@@ -51,7 +51,9 @@ public sealed class IoTHubEventBridgeResource : Resource, IResourceWithWaitSuppo
     /// </summary>
     public IReadOnlySet<string>? DeviceIds { get; internal set; }
 
-    // The parameters holding the ids of the devices whose events are forwarded; read when the bridge starts.
+    /// <summary>
+    /// The parameters holding the ids of the devices whose events are forwarded; read when the bridge starts.
+    /// </summary>
     internal IReadOnlyList<ParameterResource> DeviceIdParameters { get; set; } = [];
 
     /// <summary>
@@ -67,13 +69,19 @@ public sealed class IoTHubEventBridgeResource : Resource, IResourceWithWaitSuppo
     internal Func<AzureEventHubResource, CancellationToken, Task<IEventHubSender>> CreateSender { get; set; }
         = EventBridgeClients.CreateSenderAsync;
 
-    // Null reads the hub's settings through Azure Resource Manager, with the developer's Azure sign-in.
+    /// <summary>
+    /// Null reads the hub's settings through Azure Resource Manager, with the developer's Azure sign-in.
+    /// </summary>
     internal Func<string, CancellationToken, Task<IoTHubSettingsReadResult>>? ReadSettings { get; set; }
 
-    // Null changes the hub through Azure Resource Manager.
+    /// <summary>
+    /// Null changes the hub through Azure Resource Manager.
+    /// </summary>
     internal Func<string, IReadOnlyList<IoTHubSetupItem>, string, CancellationToken, Task>? ApplySetup { get; set; }
 
-    // Null asks for confirmation on the dashboard.
+    /// <summary>
+    /// Null asks for confirmation on the dashboard.
+    /// </summary>
     internal Func<string, string, CancellationToken, Task<bool>>? ConfirmSetup { get; set; }
 
     internal EventBridgeController? Controller { get; set; }
