@@ -6,8 +6,14 @@ namespace Atc.Aspire.Hosting.Azure.Kusto;
 internal static class KustoEmulatorContainerDefaults
 {
     /// <summary>
-    /// The default (emulator local) path used for persisting Kusto databases. This path
-    /// can be mounted as a volume to persist database data across container restarts.
+    /// The folder in the container that <c>WithDataVolume</c> mounts. The databases are persisted under it, in
+    /// <see cref="DefaultPersistencePath"/>.
+    /// </summary>
+    public const string DefaultDataPath = "/kustodata";
+
+    /// <summary>
+    /// The default (emulator local) path used for persisting Kusto databases. It is under <see cref="DefaultDataPath"/>,
+    /// so a volume mounted there keeps the databases across container restarts.
     /// </summary>
     /// <remarks>/kustodata/dbs/</remarks>
     public const string DefaultPersistencePath = "/kustodata/dbs/";
@@ -30,5 +36,21 @@ internal static class KustoEmulatorContainerDefaults
             metadataPersistentPath: $"{root}/{dbName}/md",
             dataPersistentPath: $"{root}/{dbName}/data",
             ifNotExists: true);
+    }
+
+    /// <summary>
+    /// Builds the command that attaches a database persisted by <see cref="DefaultCreateDatabaseCommand"/>, e.g. from a
+    /// volume after the container was recreated.
+    /// </summary>
+    /// <param name="dbName">The name of the database to attach.</param>
+    /// <param name="persistencePathRoot">The root path the database was persisted under.</param>
+    /// <returns>A KQL command that attaches the database, with its data, from its metadata folder.</returns>
+    public static string DefaultAttachDatabaseCommand(
+        string dbName,
+        string persistencePathRoot = DefaultPersistencePath)
+    {
+        var root = persistencePathRoot.AsSpan().TrimEnd('/');
+
+        return $".attach database {CslSyntaxGenerator.NormalizeName(dbName)} from h\"{root}/{dbName}/md\"";
     }
 }

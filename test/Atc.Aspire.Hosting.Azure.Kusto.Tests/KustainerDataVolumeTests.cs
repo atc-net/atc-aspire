@@ -1,0 +1,127 @@
+namespace Atc.Aspire.Hosting.Azure.Kusto.Tests;
+
+[Trait(Traits.Category, Traits.Categories.Integration)]
+public sealed class KustainerDataVolumeTests
+{
+    private const string DatabaseName = "volumedb";
+
+    private const string CreationScript =
+        """
+        .execute database script with (ThrowOnErrors = true) <|
+        .create-merge table T (a: string)
+        .ingest inline into table T <|
+        hello
+        """;
+
+    private const string ScriptCompleted = "Completed custom creation script";
+
+    private const string DatabaseAttached = "Attached existing database";
+
+    private static readonly TimeSpan StartTimeout = TimeSpan.FromMinutes(10);
+
+    private readonly ITestOutputHelper output;
+
+    public KustainerDataVolumeTests(ITestOutputHelper output)
+        => this.output = output;
+
+    [Fact]
+    public async Task DataVolumeKeepsTheDatabaseAndRunsTheCreationScriptOnce()
+    {
+        // Arrange
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var volumeName = $"atc-kusto-test-{Guid.NewGuid():N}";
+
+        try
+        {
+            // Act: run the AppHost twice with the same volume; every run gets a new container
+            var firstRun = await RunAndCountRowsAsync(volumeName, cancellationToken);
+            var secondRun = await RunAndCountRowsAsync(volumeName, cancellationToken);
+
+            // Assert: the first run created the database and ran the script; the second attached the database from the
+            // volume, with its row, and didn't run the script again
+            Assert.Contains(ScriptCompleted, firstRun.Outcome, StringComparison.Ordinal);
+            Assert.Equal(1, firstRun.Count);
+            Assert.Contains(DatabaseAttached, secondRun.Outcome, StringComparison.Ordinal);
+            Assert.Equal(1, secondRun.Count);
+        }
+        finally
+        {
+            await RemoveVolumeAsync(volumeName);
+        }
+    }
+
+    /// <summary>
+    /// Runs the AppHost once and returns the database's log line that says how it was set up, and the rows in T.
+    /// </summary>
+    private async Task<(string Outcome, long Count)> RunAndCountRowsAsync(
+        string volumeName,
+        CancellationToken cancellationToken)
+    {
+        await using var builder = TestDistributedApplicationBuilder.Create<Projects.Atc_Aspire_Hosting_Azure_Kusto_AppHost>(output);
+        var database = builder
+            .AddKustainer()
+            .WithDataVolume(volumeName)
+            .AddDatabase(DatabaseName)
+            .WithCreationScript(CreationScript);
+
+        await using var app = await builder.BuildAsync(cancellationToken);
+        await app.StartAsync(cancellationToken);
+
+        string? outcome = null;
+        await app.WaitForTextAsync(
+                line =>
+                {
+                    if (!line.Contains(ScriptCompleted, StringComparison.Ordinal) &&
+                        !line.Contains(DatabaseAttached, StringComparison.Ordinal))
+                    {
+                        return false;
+                    }
+
+                    outcome = line;
+                    return true;
+                },
+                database.Resource.Name,
+                cancellationToken)
+            .WaitAsync(StartTimeout, cancellationToken);
+
+        var connectionString = await database.Resource.ConnectionStringExpression.GetValueAsync(cancellationToken);
+        using var client = KustoClientFactory.CreateCslQueryProvider(new KustoConnectionStringBuilder(connectionString));
+        using var reader = await client.ExecuteQueryAsync(DatabaseName, "T | count", new ClientRequestProperties(), cancellationToken);
+
+        if (!reader.Read())
+        {
+            throw new InvalidOperationException("T | count returned no rows.");
+        }
+
+        return (outcome!, reader.GetInt64(0));
+    }
+
+    private async Task RemoveVolumeAsync(string volumeName)
+    {
+        // The container may still be removed in the background, so retry while the volume is in use
+        for (var attempt = 0; attempt < 10; attempt++)
+        {
+            using var process = Process.Start(new ProcessStartInfo("docker", $"volume rm {volumeName}")
+            {
+                UseShellExecute = false,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+            });
+
+            if (process is null)
+            {
+                return;
+            }
+
+            await process.WaitForExitAsync();
+
+            if (process.ExitCode == 0)
+            {
+                return;
+            }
+
+            output.WriteLine($"docker volume rm {volumeName}: {await process.StandardError.ReadToEndAsync()}");
+            await Task.Delay(TimeSpan.FromSeconds(3));
+        }
+    }
+}

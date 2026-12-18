@@ -61,22 +61,22 @@ Add one or more read-write databases to the emulator. Each database is created a
 ```csharp
 var kusto = builder.AddKustainer();
 
-var database = kusto.AddDatabase("kusto", "NetDefaultDB");
+var database = kusto.AddDatabase("kusto", "todo");
 
 builder.AddProject<Projects.MyService>("apiservice")
     .WithReference(database)
     .WaitFor(database);
 ```
 
-The second `databaseName` argument is optional and defaults to the resource name. `KustoContainerResource.DefaultDbName` (`NetDefaultDB`) is a convenient default.
+The second `databaseName` argument is optional and defaults to the resource name. The emulator also has a built-in database, `KustoContainerResource.DefaultDbName` (`NetDefaultDB`); it lives inside the container, so `WithDataVolume` doesn't keep its data.
 
 ### Creation Scripts
 
-Use `WithCreationScript` to run a KQL script against the database once it is available — for example to create tables and seed data. Prefer idempotent control commands such as `.set-or-replace` so repeated runs (e.g. with a persisted data volume) stay consistent:
+Use `WithCreationScript` to run a KQL script against the database once it is created — for example to create tables and seed data. With `WithDataVolume`, a database kept from an earlier run is attached from the volume, and its script doesn't run again. Prefer idempotent control commands such as `.set-or-replace` anyway, because the script runs on every start against `NetDefaultDB` or in a container with a persistent lifetime:
 
 ```csharp
 var database = kusto
-    .AddDatabase("kusto", KustoContainerResource.DefaultDbName)
+    .AddDatabase("kusto", "todo")
     .WithCreationScript(
         """
         .set-or-replace Todo <|
@@ -103,7 +103,7 @@ var kusto = builder.AddKustainer("kusto-emulator", httpPort: 9090);
 
 ### Configuring Data Volumes
 
-To persist data across container restarts, you can attach a named volume:
+To keep the databases and their data between AppHost runs, add a named volume. It is mounted at `/kustodata`, where the databases are persisted. When the container is recreated, each database is attached from the volume, and its creation script doesn't run again; remove the volume to start over.
 
 ```csharp
 kusto.WithDataVolume();
