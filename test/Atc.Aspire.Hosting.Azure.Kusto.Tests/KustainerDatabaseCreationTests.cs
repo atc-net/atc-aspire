@@ -5,6 +5,9 @@ public sealed class KustainerDatabaseCreationTests
     private const string EmptyResult =
         """{"Tables":[{"TableName":"Table_0","Columns":[{"ColumnName":"DatabaseName","DataType":"String","ColumnType":"string"},{"ColumnName":"Name","DataType":"String","ColumnType":"string"}],"Rows":[]}]}""";
 
+    private const string ServiceBusy =
+        """{"error":{"code":"ServiceUnavailable","message":"The service is busy.","@type":"Kusto.Data.Exceptions.KustoServiceException","@message":"The service is busy.","@failureCode":503,"@permanent":false}}""";
+
     private const string AttachFailed =
         """{"error":{"code":"BadRequest","message":"Request is invalid and cannot be executed.","@type":"Kusto.Data.Exceptions.KustoBadRequestException","@message":"Metadata of database 'db' on the persistent storage is corrupt.","@failureCode":400,"@permanent":true}}""";
 
@@ -19,7 +22,12 @@ public sealed class KustainerDatabaseCreationTests
 
         using var cts = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
         cts.CancelAfter(TimeSpan.FromSeconds(60));
-        var serving = ServeAsync(listener, cts.Token);
+        var serving = ServeAsync(
+            listener,
+            request => request.Contains(".attach database", StringComparison.Ordinal)
+                ? ("400 Bad Request", AttachFailed)
+                : ("200 OK", EmptyResult),
+            cts.Token);
 
         var appBuilder = DistributedApplication.CreateBuilder();
         var kusto = appBuilder
@@ -47,12 +55,53 @@ public sealed class KustainerDatabaseCreationTests
         await serving;
     }
 
+    [Fact]
+    public async Task DatabaseIsNotReportedFailedWhenTheAppHostStopsDuringCreation()
+    {
+        // Arrange: a fake emulator that stays busy, so the database creation keeps retrying until the AppHost stops.
+        using var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        var port = ((IPEndPoint)listener.LocalEndpoint).Port;
+
+        using var serverCts = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        serverCts.CancelAfter(TimeSpan.FromSeconds(60));
+        var serving = ServeAsync(listener, _ => ("503 Service Unavailable", ServiceBusy), serverCts.Token);
+
+        var appBuilder = DistributedApplication.CreateBuilder();
+        var kusto = appBuilder
+            .AddKustainer()
+            .WithEndpoint("http", e => e.AllocatedEndpoint = new AllocatedEndpoint(e, "localhost", port));
+        var database = kusto.AddDatabase("db");
+
+        await using var app = appBuilder.Build();
+        await appBuilder.Eventing.PublishAsync(new ConnectionStringAvailableEvent(kusto.Resource, app.Services), serverCts.Token);
+        await appBuilder.Eventing.PublishAsync(new ConnectionStringAvailableEvent(database.Resource, app.Services), serverCts.Token);
+
+        var healthCheckKey = database.Resource.Annotations.OfType<HealthCheckAnnotation>().Single().Key;
+
+        using var appHostStopping = new CancellationTokenSource(TimeSpan.FromSeconds(1));
+
+        // Act: the emulator turns ready, and the AppHost stops while the database is being created
+        await appBuilder.Eventing.PublishAsync(new ResourceReadyEvent(kusto.Resource, app.Services), appHostStopping.Token);
+
+        var report = await app.Services
+            .GetRequiredService<HealthCheckService>()
+            .CheckHealthAsync(registration => registration.Name == healthCheckKey, serverCts.Token);
+
+        // Assert: the database is still reported as being created, not as failed
+        var entry = Assert.Single(report.Entries).Value;
+        Assert.Equal("The database is being created.", entry.Description);
+
+        await serverCts.CancelAsync();
+        await serving;
+    }
+
     /// <summary>
-    /// Answers <c>.attach database</c> with a permanent error that isn't "not found", and every other command with an
-    /// empty result.
+    /// Answers every request with the status and body <paramref name="respond"/> returns for it.
     /// </summary>
     private static async Task ServeAsync(
         TcpListener listener,
+        Func<string, (string Status, string Body)> respond,
         CancellationToken cancellationToken)
     {
         try
@@ -63,9 +112,7 @@ public sealed class KustainerDatabaseCreationTests
                 var stream = client.GetStream();
                 var request = await ReadRequestAsync(stream, cancellationToken);
 
-                var (status, body) = request.Contains(".attach database", StringComparison.Ordinal)
-                    ? ("400 Bad Request", AttachFailed)
-                    : ("200 OK", EmptyResult);
+                var (status, body) = respond(request);
 
                 var bytes = Encoding.UTF8.GetBytes(body);
                 var head = $"HTTP/1.1 {status}\r\nContent-Type: application/json\r\nContent-Length: {bytes.Length}\r\nConnection: close\r\n\r\n";

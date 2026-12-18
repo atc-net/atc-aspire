@@ -19,6 +19,20 @@ internal static class KustoEmulatorContainerDefaults
     public const string DefaultPersistencePath = "/kustodata/dbs/";
 
     /// <summary>
+    /// The name of the function that marks a database whose creation script has completed, so the script doesn't run
+    /// again for a database that is kept, e.g. on a data volume or in a reused container.
+    /// </summary>
+    public const string CreationMarkerFunctionName = "AtcAspireCreationCompleted";
+
+    /// <summary>
+    /// The command that writes the creation marker function into the database.
+    /// </summary>
+    public const string CreateCreationMarkerCommand =
+        ".create-or-alter function with (folder = \"atc-aspire\", docstring = \"Written by Atc.Aspire.Hosting.Azure.Kusto " +
+        "when the database's creation script has completed. Drop it to run the script again on the next start.\") " +
+        CreationMarkerFunctionName + "() { true }";
+
+    /// <summary>
     /// Builds the default database creation command, persisting metadata and data under
     /// <paramref name="persistencePathRoot"/>.
     /// </summary>

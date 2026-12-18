@@ -5,6 +5,8 @@ namespace Aspire.Hosting.ApplicationModel;
 /// </summary>
 public sealed class KustoDatabaseResource : Resource, IResourceWithParent<KustoContainerResource>, IResourceWithConnectionString
 {
+    private volatile KustoDatabaseCreationStatus creationStatus = KustoDatabaseCreationStatus.Creating;
+
     /// <summary>
     /// Initializes a new instance of the <see cref="KustoDatabaseResource"/> class.
     /// </summary>
@@ -33,6 +35,15 @@ public sealed class KustoDatabaseResource : Resource, IResourceWithParent<KustoC
     /// Gets the database name.
     /// </summary>
     public string DatabaseName { get; }
+
+    /// <summary>
+    /// Gets or sets how far the creation of the database, including its creation script, has come.
+    /// </summary>
+    internal KustoDatabaseCreationStatus CreationStatus
+    {
+        get => creationStatus;
+        set => creationStatus = value;
+    }
 
     /// <summary>
     /// Gets the connection string expression for the Kusto database.

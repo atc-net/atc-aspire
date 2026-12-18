@@ -23,8 +23,14 @@ public static partial class KustoHostingExtensions
     [LoggerMessage(Level = LogLevel.Debug, Message = "No database '{DatabaseName}' to attach from the data volume: {Reason}")]
     private static partial void LogNoDatabaseToAttach(ILogger logger, string databaseName, string reason);
 
-    [LoggerMessage(Level = LogLevel.Information, Message = "Skipped the custom creation script for attached database '{DatabaseName}'")]
+    [LoggerMessage(Level = LogLevel.Information, Message = "Database '{DatabaseName}' already exists")]
+    private static partial void LogDatabaseExists(ILogger logger, string databaseName);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Skipped the custom creation script for database '{DatabaseName}': it has already completed")]
     private static partial void LogSkippedCreationScript(ILogger logger, string databaseName);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "Stopped creating database '{DatabaseName}': the AppHost is stopping")]
+    private static partial void LogStoppedCreatingDatabase(ILogger logger, string databaseName);
 
     [LoggerMessage(Level = LogLevel.Error, Message = "Failed to create database '{DatabaseName}'")]
     private static partial void LogFailedToCreateDatabase(ILogger logger, Exception exception, string databaseName);
@@ -126,7 +132,7 @@ public static partial class KustoHostingExtensions
         resourceBuilder.ApplicationBuilder
             .Services
             .AddHealthChecks()
-            .AddKustoHealthCheck(healthCheckKey, _ => kcsb!);
+            .AddKustoHealthCheck(healthCheckKey, _ => kcsb, kustoDatabase);
 
         return resourceBuilder.WithHealthCheck(healthCheckKey);
     }
@@ -160,7 +166,8 @@ public static partial class KustoHostingExtensions
     /// </summary>
     /// <remarks>
     /// The volume is mounted at <c>/kustodata</c>, where the databases are persisted. When the container is recreated, each
-    /// database is attached from the volume and its creation script doesn't run again. Remove the volume to start over.
+    /// database is attached from the volume, and its creation script only runs again if it didn't complete before. Remove
+    /// the volume to start over.
     /// </remarks>
     /// <param name="builder">The resource builder.</param>
     /// <param name="name">The name of the volume. Defaults to an auto-generated name based on the application and resource names.</param>
@@ -240,7 +247,7 @@ public static partial class KustoHostingExtensions
         resourceBuilder.ApplicationBuilder
             .Services
             .AddHealthChecks()
-            .AddKustoHealthCheck(healthCheckKey, _ => kcsb!);
+            .AddKustoHealthCheck(healthCheckKey, _ => kcsb);
 
         // Create any databases now that the emulator is ready.
         resourceBuilder.OnResourceReady(async (res, evt, ct) =>
@@ -281,45 +288,76 @@ public static partial class KustoHostingExtensions
 
         LogCreatingDatabase(logger, databaseName);
 
+        // The database's health check reports it unhealthy until the database and its creation script are done.
+        databaseResource.CreationStatus = KustoDatabaseCreationStatus.Creating;
+
         try
         {
-            // 1. With a data volume, a database from an earlier run is attached from it, with its data, and its creation
-            //    script doesn't run again.
-            if (HasDataVolume(databaseResource.Parent) &&
+            // 1. A database that already exists is kept as it is: NetDefaultDB, or any database in a container that is
+            //    reused (a persistent lifetime, or a restart from the dashboard).
+            var isKept = await DatabaseExistsAsync(adminProvider, databaseName, crp, cancellationToken).ConfigureAwait(false);
+
+            if (isKept)
+            {
+                LogDatabaseExists(logger, databaseName);
+            }
+
+            // 2. Otherwise, with a data volume, a database from an earlier run is attached from it, with its data.
+            if (!isKept &&
+                HasDataVolume(databaseResource.Parent) &&
                 await TryAttachDatabaseAsync(adminProvider, databaseName, crp, logger, cancellationToken).ConfigureAwait(false))
             {
                 LogAttachedDatabase(logger, databaseName);
+                isKept = true;
+            }
 
-                if (customScript is not null)
+            // 3. Otherwise the database is created.
+            if (!isKept)
+            {
+                var createDatabaseCommand = KustoEmulatorContainerDefaults.DefaultCreateDatabaseCommand(databaseName);
+                await KustoEmulatorResiliencePipelines.Default.ExecuteAsync(
+                    async _ => await adminProvider.ExecuteControlCommandAsync(databaseName, createDatabaseCommand, crp).ConfigureAwait(false),
+                    cancellationToken).ConfigureAwait(false);
+
+                LogDatabaseCreated(logger, databaseName);
+            }
+
+            // 4. Run the custom creation script (tables, functions, seed data), unless it has already completed for a kept
+            //    database, and mark the database when it has. A script that failed or was interrupted runs again.
+            if (customScript is not null)
+            {
+                if (isKept &&
+                    await HasCreationMarkerAsync(adminProvider, databaseName, crp, cancellationToken).ConfigureAwait(false))
                 {
                     LogSkippedCreationScript(logger, databaseName);
                 }
+                else
+                {
+                    LogExecutingCreationScript(logger, databaseName);
 
-                return;
+                    await KustoEmulatorResiliencePipelines.Default.ExecuteAsync(
+                        async _ => await adminProvider.ExecuteControlCommandAsync(databaseName, customScript, crp).ConfigureAwait(false),
+                        cancellationToken).ConfigureAwait(false);
+
+                    await KustoEmulatorResiliencePipelines.Default.ExecuteAsync(
+                        async _ => await adminProvider.ExecuteControlCommandAsync(databaseName, KustoEmulatorContainerDefaults.CreateCreationMarkerCommand, crp).ConfigureAwait(false),
+                        cancellationToken).ConfigureAwait(false);
+
+                    LogCompletedCreationScript(logger, databaseName);
+                }
             }
 
-            // 2. Otherwise the database is created, unless it already exists (e.g. NetDefaultDB).
-            var createDatabaseCommand = KustoEmulatorContainerDefaults.DefaultCreateDatabaseCommand(databaseName);
-            await KustoEmulatorResiliencePipelines.Default.ExecuteAsync(
-                async _ => await adminProvider.ExecuteControlCommandAsync(databaseName, createDatabaseCommand, crp).ConfigureAwait(false),
-                cancellationToken).ConfigureAwait(false);
-
-            LogDatabaseCreated(logger, databaseName);
-
-            // 3. Run the custom creation script (tables, functions, seed data) against the database, if provided.
-            if (customScript is not null)
-            {
-                LogExecutingCreationScript(logger, databaseName);
-
-                await KustoEmulatorResiliencePipelines.Default.ExecuteAsync(
-                    async _ => await adminProvider.ExecuteControlCommandAsync(databaseName, customScript, crp).ConfigureAwait(false),
-                    cancellationToken).ConfigureAwait(false);
-
-                LogCompletedCreationScript(logger, databaseName);
-            }
+            databaseResource.CreationStatus = KustoDatabaseCreationStatus.Ready;
+        }
+        catch (Exception) when (cancellationToken.IsCancellationRequested)
+        {
+            // Not a failure: the AppHost is stopping. The Kusto client can't be cancelled, so whatever it throws once the
+            // token is cancelled ends up here; the database stays reported as being created.
+            LogStoppedCreatingDatabase(logger, databaseName);
         }
         catch (Exception e)
         {
+            databaseResource.CreationStatus = KustoDatabaseCreationStatus.Failed(e.Message);
             LogFailedToCreateDatabase(logger, e, databaseName);
             await rns.PublishUpdateAsync(databaseResource, state => state with
             {
@@ -328,10 +366,54 @@ public static partial class KustoHostingExtensions
         }
     }
 
+    private static async Task<bool> DatabaseExistsAsync(
+        ICslAdminProvider adminProvider,
+        string databaseName,
+        ClientRequestProperties crp,
+        CancellationToken cancellationToken)
+    {
+        using var reader = await KustoEmulatorResiliencePipelines.Default.ExecuteAsync(
+            async _ => await adminProvider.ExecuteControlCommandAsync(KustoContainerResource.DefaultDbName, ".show databases", crp).ConfigureAwait(false),
+            cancellationToken).ConfigureAwait(false);
+
+        return ContainsRow(reader, "DatabaseName", databaseName);
+    }
+
+    private static async Task<bool> HasCreationMarkerAsync(
+        ICslAdminProvider adminProvider,
+        string databaseName,
+        ClientRequestProperties crp,
+        CancellationToken cancellationToken)
+    {
+        using var reader = await KustoEmulatorResiliencePipelines.Default.ExecuteAsync(
+            async _ => await adminProvider.ExecuteControlCommandAsync(databaseName, ".show functions", crp).ConfigureAwait(false),
+            cancellationToken).ConfigureAwait(false);
+
+        return ContainsRow(reader, "Name", KustoEmulatorContainerDefaults.CreationMarkerFunctionName);
+    }
+
+    private static bool ContainsRow(
+        IDataReader reader,
+        string columnName,
+        string value)
+    {
+        var ordinal = reader.GetOrdinal(columnName);
+
+        while (reader.Read())
+        {
+            if (string.Equals(reader.GetString(ordinal), value, StringComparison.Ordinal))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
     private static bool HasDataVolume(KustoContainerResource resource)
         => resource.Annotations
             .OfType<ContainerMountAnnotation>()
-            .Any(m => string.Equals(m.Target.TrimEnd('/'), KustoEmulatorContainerDefaults.DefaultDataPath, StringComparison.Ordinal));
+            .Any(x => string.Equals(x.Target.TrimEnd('/'), KustoEmulatorContainerDefaults.DefaultDataPath, StringComparison.Ordinal));
 
     /// <summary>
     /// Attaches the database from the data volume, if an earlier run persisted it there.

@@ -132,6 +132,75 @@ public sealed class KustainerHealthCheckTests
         await stream.WriteAsync("HTTP/1.1 400 Bad Request\r\nContent-Length: 0\r\nConnection: close\r\n\r\n"u8.ToArray(), cancellationToken);
     }
 
+    [Fact]
+    public async Task DatabaseHealthCheckIsUnhealthyWhileTheDatabaseIsBeingCreated()
+    {
+        // Arrange: a fake emulator that answers every query, but the database's creation (and its creation script) has
+        // not run, because the emulator never turned ready.
+        using var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        var port = ((IPEndPoint)listener.LocalEndpoint).Port;
+
+        using var cts = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        cts.CancelAfter(TimeSpan.FromSeconds(60));
+        var serving = ServeQueriesAsync(listener, cts.Token);
+
+        var appBuilder = DistributedApplication.CreateBuilder();
+        var database = appBuilder
+            .AddKustainer()
+            .WithEndpoint("http", e => e.AllocatedEndpoint = new AllocatedEndpoint(e, "localhost", port))
+            .AddDatabase("db");
+
+        await using var app = appBuilder.Build();
+        await appBuilder.Eventing.PublishAsync(new ConnectionStringAvailableEvent(database.Resource, app.Services), cts.Token);
+
+        var healthCheckKey = database.Resource.Annotations.OfType<HealthCheckAnnotation>().Single().Key;
+
+        // Act
+        var report = await app.Services
+            .GetRequiredService<HealthCheckService>()
+            .CheckHealthAsync(registration => registration.Name == healthCheckKey, cts.Token);
+
+        // Assert
+        var entry = Assert.Single(report.Entries).Value;
+        Assert.Equal(HealthStatus.Unhealthy, entry.Status);
+        Assert.Equal("The database is being created.", entry.Description);
+        Assert.Null(entry.Exception);
+
+        await cts.CancelAsync();
+        await serving;
+    }
+
+    /// <summary>
+    /// Answers every request with the emulator's response to <c>print message = "Hello, World!"</c>.
+    /// </summary>
+    private static async Task ServeQueriesAsync(
+        TcpListener listener,
+        CancellationToken cancellationToken)
+    {
+        const string queryResult =
+            """{"Tables":[{"TableName":"Table_0","Columns":[{"ColumnName":"message","DataType":"String","ColumnType":"string"}],"Rows":[["Hello, World!"]]}]}""";
+
+        try
+        {
+            while (!cancellationToken.IsCancellationRequested)
+            {
+                using var client = await listener.AcceptTcpClientAsync(cancellationToken);
+                var stream = client.GetStream();
+                await ReadRequestAsync(stream, cancellationToken);
+
+                var bytes = Encoding.UTF8.GetBytes(queryResult);
+                var head = $"HTTP/1.1 200 OK\r\nContent-Type: application/json\r\nContent-Length: {bytes.Length}\r\nConnection: close\r\n\r\n";
+                await stream.WriteAsync(Encoding.ASCII.GetBytes(head), cancellationToken);
+                await stream.WriteAsync(bytes, cancellationToken);
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // The test is done.
+        }
+    }
+
     /// <summary>
     /// Answers every request until cancelled: a <c>.show version</c> result for control commands, and the emulator's
     /// "database not found" error for queries.

@@ -50,6 +50,77 @@ public sealed class KustainerDataVolumeTests
         }
     }
 
+    [Fact]
+    public async Task DataVolumeRunsTheCreationScriptAgainAfterItFailed()
+    {
+        // Arrange: the first run's second command refers to a table that doesn't exist; the second run has it fixed
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var volumeName = $"atc-kusto-test-{Guid.NewGuid():N}";
+
+        try
+        {
+            // Act: run the AppHost twice with the same volume; every run gets a new container
+            var firstRun = await RunUntilHealthyOrFailedAsync(volumeName, ".create-or-alter function F() { UnknownTable }", cancellationToken);
+            var secondRun = await RunUntilHealthyOrFailedAsync(volumeName, ".create-or-alter function F() { T }", cancellationToken);
+
+            // Assert: the first run's database failed; the second run attached it, ran the fixed script and its function
+            // reads the table
+            Assert.Equal("Failed", firstRun);
+            Assert.Equal("Healthy, F() returned 0 rows", secondRun);
+        }
+        finally
+        {
+            await RemoveVolumeAsync(volumeName);
+        }
+    }
+
+    /// <summary>
+    /// Runs the AppHost once with a database whose creation script creates table T and then runs
+    /// <paramref name="functionCommand"/>, and returns whether the database failed, or turned healthy and what F() returned.
+    /// </summary>
+    private async Task<string> RunUntilHealthyOrFailedAsync(
+        string volumeName,
+        string functionCommand,
+        CancellationToken cancellationToken)
+    {
+        const string retryDatabaseName = "retrydb";
+
+        await using var builder = TestDistributedApplicationBuilder.Create<Projects.Atc_Aspire_Hosting_Azure_Kusto_AppHost>(output);
+        var database = builder
+            .AddKustainer()
+            .WithDataVolume(volumeName)
+            .AddDatabase(retryDatabaseName)
+            .WithCreationScript(
+                $"""
+                 .execute database script with (ThrowOnErrors = true) <|
+                 .create-merge table T (a: string)
+
+                 {functionCommand}
+                 """);
+
+        await using var app = await builder.BuildAsync(cancellationToken);
+        await app.StartAsync(cancellationToken);
+
+        try
+        {
+            await app.ResourceNotifications
+                .WaitForResourceHealthyAsync(database.Resource.Name, WaitBehavior.StopOnResourceUnavailable, cancellationToken)
+                .WaitAsync(StartTimeout, cancellationToken);
+        }
+        catch (DistributedApplicationException)
+        {
+            return "Failed";
+        }
+
+        var connectionString = await database.Resource.ConnectionStringExpression.GetValueAsync(cancellationToken);
+        using var client = KustoClientFactory.CreateCslQueryProvider(new KustoConnectionStringBuilder(connectionString));
+        using var reader = await client.ExecuteQueryAsync(retryDatabaseName, "F() | count", new ClientRequestProperties(), cancellationToken);
+
+        return reader.Read()
+            ? $"Healthy, F() returned {reader.GetInt64(0)} rows"
+            : "Healthy, F() returned nothing";
+    }
+
     /// <summary>
     /// Runs the AppHost once and returns the database's log line that says how it was set up, and the rows in T.
     /// </summary>

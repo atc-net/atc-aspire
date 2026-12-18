@@ -72,7 +72,7 @@ The second `databaseName` argument is optional and defaults to the resource name
 
 ### Creation Scripts
 
-Use `WithCreationScript` to run a KQL script against the database once it is created — for example to create tables and seed data. With `WithDataVolume`, a database kept from an earlier run is attached from the volume, and its script doesn't run again. Prefer idempotent control commands such as `.set-or-replace` anyway, because the script runs on every start against `NetDefaultDB` or in a container with a persistent lifetime:
+Use `WithCreationScript` to run a KQL script against the database once it is created — for example to create tables and seed data. The script runs once per database: when it has completed, the database is marked with the function `AtcAspireCreationCompleted()` in the folder `atc-aspire`, and a database that is kept — on a data volume, or in a container with a persistent lifetime — doesn't run it again. A script that failed or was interrupted runs again on the next start, so prefer idempotent control commands such as `.set-or-replace`. To run the script again, drop the function or remove the volume:
 
 ```csharp
 var database = kusto
@@ -103,7 +103,7 @@ var kusto = builder.AddKustainer("kusto-emulator", httpPort: 9090);
 
 ### Configuring Data Volumes
 
-To keep the databases and their data between AppHost runs, add a named volume. It is mounted at `/kustodata`, where the databases are persisted. When the container is recreated, each database is attached from the volume, and its creation script doesn't run again; remove the volume to start over.
+To keep the databases and their data between AppHost runs, add a named volume. It is mounted at `/kustodata`, where the databases are persisted. When the container is recreated, each database is attached from the volume, and its creation script only runs again if it didn't complete before; remove the volume to start over.
 
 ```csharp
 kusto.WithDataVolume();
@@ -129,7 +129,9 @@ There is no command for the Azure Data Explorer web UI, because it doesn't work 
 
 ## HealthChecks
 
-The integration adds two-tier health checks automatically: one on the emulator resource, which is healthy once its default database (`NetDefaultDB`) answers a query, and one on each added database, which is healthy once that database answers a query. A built-in resilience pipeline retries transient failures while databases and scripts are being provisioned.
+The integration adds two-tier health checks automatically: one on the emulator resource, which is healthy once its default database (`NetDefaultDB`) answers a query, and one on each added database, which is healthy once the database has been created, its creation script has completed, and it answers a query. A built-in resilience pipeline retries transient failures while databases and scripts are being provisioned.
+
+When creating a database or running its creation script fails, the error is logged on the database resource, its state becomes `FailedToStart`, and its health check stays unhealthy with the error as its description. So `WaitFor(database)` never lets a dependent resource start against a half-created database.
 
 # Requirements
 
