@@ -1,14 +1,19 @@
-﻿<Project Sdk="Aspire.AppHost.Sdk/13.6.5">
+﻿<Project Sdk="Microsoft.NET.Sdk">
 
   <PropertyGroup>
-    <OutputType>Library</OutputType>
+    <PackageId>Atc.Aspire.Testing</PackageId>
+    <PackageTags>aspire;testing;xunit</PackageTags>
+    <Description>Helpers for testing Aspire AppHosts and resources with xunit.v3: an AppHost fixture, a test builder, log waiting and resource start-and-wait.</Description>
+    <PackageReadmeFile>README.md</PackageReadmeFile>
+    <IsPackable>true</IsPackable>
     <IsTestProject>false</IsTestProject>
-    <IsPackable>false</IsPackable>
-    <AspireUseCliBundle>true</AspireUseCliBundle>
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="Aspire.Hosting.AppHost" Version="13.6.5" IsAspireProjectResource="false" />
+    <None Include="README.md" Link="README.md" Pack="true" PackagePath="\" />
+  </ItemGroup>
+
+  <ItemGroup>
     <PackageReference Include="Aspire.Hosting.Testing" Version="13.6.5" />
   </ItemGroup>
 
@@ -20,13 +25,7 @@
       and avoids problems with `dotnet pack`.
       See https://xunit.github.io/docs/nuget-packages and the special note in https://xunit.github.io/releases/2.3.
     -->
-    <PackageReference Include="JsonSchema.Net" Version="9.4.0" />
     <PackageReference Include="MartinCostello.Logging.XUnit.v3" Version="0.7.1" />
-    <PackageReference Include="Microsoft.Extensions.Diagnostics.HealthChecks" Version="10.0.14" />
-    <PackageReference Include="Microsoft.Extensions.Hosting" Version="10.0.14" />
-    <PackageReference Include="OpenTelemetry.Exporter.InMemory" Version="1.18.0" />
-    <PackageReference Include="OpenTelemetry.Extensions.Hosting" Version="1.18.0" />
-    <PackageReference Include="Microsoft.DotNet.XUnitV3Extensions" Version="11.0.0-beta.25509.1" />
   </ItemGroup>
 
 </Project>

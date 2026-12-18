@@ -1,5 +1,12 @@
 namespace Atc.Aspire.Testing;
 
+/// <summary>
+/// Extension methods for waiting, in a test, until the resources of a started <see cref="DistributedApplication"/> have
+/// logged a text.
+/// </summary>
+/// <remarks>
+/// Based on the log helpers in Aspire's own tests (Aspire.Hosting.Tests).
+/// </remarks>
 public static class LoggerNotificationExtensions
 {
     /// <summary>
@@ -9,9 +16,7 @@ public static class LoggerNotificationExtensions
     /// <param name="logText">The text to wait for.</param>
     /// <param name="resourceName">An optional resource name to filter the logs for.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
-    /// <remarks>
-    /// This has been copied from the Aspire.Hosting.Tests project and will likely be removed in the future.
-    /// </remarks>
+    /// <returns>A task that completes when a resource has logged the text.</returns>
     public static Task WaitForTextAsync(
         this DistributedApplication app,
         string logText,
@@ -31,9 +36,7 @@ public static class LoggerNotificationExtensions
     /// <param name="logTexts">Any text to wait for.</param>
     /// <param name="resourceName">An optional resource name to filter the logs for.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
-    /// <remarks>
-    /// This has been copied from the Aspire.Hosting.Tests project and will likely be removed in the future.
-    /// </remarks>
+    /// <returns>A task that completes when a resource has logged any of the texts.</returns>
     public static Task WaitForTextAsync(
         this DistributedApplication app,
         IEnumerable<string> logTexts,
@@ -53,10 +56,12 @@ public static class LoggerNotificationExtensions
     /// <param name="predicate">A predicate checking the text to wait for.</param>
     /// <param name="resourceName">An optional resource name to filter the logs for.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
-    /// <remarks>
-    /// This has been copied from the Aspire.Hosting.Tests project and will likely be removed in the future.
-    /// </remarks>
-    public static Task WaitForTextAsync(
+    /// <returns>
+    /// A task that completes when a resource has logged a line the predicate accepts, and is canceled when the
+    /// cancellation token is canceled or the application stops first. It fails with the exception the predicate
+    /// throws.
+    /// </returns>
+    public static async Task WaitForTextAsync(
         this DistributedApplication app,
         Predicate<string> predicate,
         string? resourceName = null,
@@ -67,13 +72,14 @@ public static class LoggerNotificationExtensions
 
         var hostApplicationLifetime = app.Services.GetRequiredService<IHostApplicationLifetime>();
 
-        var watchCts = CancellationTokenSource.CreateLinkedTokenSource(hostApplicationLifetime.ApplicationStopping, cancellationToken);
+        using var watchCts = CancellationTokenSource.CreateLinkedTokenSource(hostApplicationLifetime.ApplicationStopping, cancellationToken);
 
-        var tcs = new TaskCompletionSource();
+        var tcs = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
 
-        _ = Task.Run(() => WatchNotifications(app, resourceName, predicate, tcs, watchCts), watchCts.Token);
+        // Returns once the watch is cancelled: by a match, the cancellation token or the application stopping.
+        await WatchNotificationsAsync(app, resourceName, predicate, tcs, watchCts).ConfigureAwait(false);
 
-        return tcs.Task;
+        await tcs.Task.ConfigureAwait(false);
     }
 
     /// <summary>
@@ -83,9 +89,7 @@ public static class LoggerNotificationExtensions
     /// <param name="logTexts">Any text to wait for.</param>
     /// <param name="resourceName">An optional resource name to filter the logs for.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
-    /// <remarks>
-    /// This has been copied from the Aspire.Hosting.Tests project and will likely be removed in the future.
-    /// </remarks>
+    /// <returns>A task that completes when every text has been logged.</returns>
     public static async Task WaitForAllTextAsync(
         this DistributedApplication app,
         IEnumerable<string> logTexts,
@@ -94,29 +98,46 @@ public static class LoggerNotificationExtensions
     {
         var table = logTexts.ToList();
 
+        // Each resource's logs are watched on their own, so the predicate can run for several resources at once.
+        var tableLock = new Lock();
+
         try
         {
-            await app.WaitForTextAsync((log) =>
-            {
-                foreach (var text in table)
-                {
-                    if (log.Contains(text, StringComparison.OrdinalIgnoreCase))
+            await app.WaitForTextAsync(
+                    (log) =>
                     {
-                        table.Remove(text);
-                        break;
-                    }
-                }
+                        lock (tableLock)
+                        {
+                            foreach (var text in table)
+                            {
+                                if (log.Contains(text, StringComparison.OrdinalIgnoreCase))
+                                {
+                                    table.Remove(text);
+                                    break;
+                                }
+                            }
 
-                return table.Count == 0;
-            }, resourceName, cancellationToken).ConfigureAwait(false);
+                            return table.Count == 0;
+                        }
+                    },
+                    resourceName,
+                    cancellationToken)
+                .ConfigureAwait(false);
         }
         catch (TaskCanceledException te) when (cancellationToken.IsCancellationRequested)
         {
-            throw new TaskCanceledException($"Task was canceled before these messages were found: '{string.Join("', '", table)}'", te);
+            string missing;
+
+            lock (tableLock)
+            {
+                missing = string.Join("', '", table);
+            }
+
+            throw new TaskCanceledException($"Task was canceled before these messages were found: '{missing}'", te);
         }
     }
 
-    private static async Task WatchNotifications(
+    private static async Task WatchNotificationsAsync(
         DistributedApplication app,
         string? resourceName,
         Predicate<string> predicate,
@@ -125,9 +146,8 @@ public static class LoggerNotificationExtensions
     {
         var resourceNotificationService = app.Services.GetRequiredService<ResourceNotificationService>();
         var resourceLoggerService = app.Services.GetRequiredService<ResourceLoggerService>();
-        var logger = app.Services.GetRequiredService<ILoggerFactory>().CreateLogger(nameof(LoggerNotificationExtensions));
 
-        var loggingResourceIds = new HashSet<string>();
+        var loggingResourceIds = new HashSet<string>(StringComparer.Ordinal);
         var logWatchTasks = new List<Task>();
 
         try
@@ -144,7 +164,7 @@ public static class LoggerNotificationExtensions
                 if (loggingResourceIds.Add(resourceId))
                 {
                     // Start watching the logs for this resource ID
-                    logWatchTasks.Add(WatchResourceLogs(tcs, resourceId, predicate, resourceLoggerService, cancellationTokenSource));
+                    logWatchTasks.Add(WatchResourceLogsAsync(tcs, resourceId, predicate, resourceLoggerService, cancellationTokenSource));
                 }
             }
         }
@@ -155,29 +175,55 @@ public static class LoggerNotificationExtensions
         }
         catch (Exception ex)
         {
-            logger.LogError(ex, "An error occurred while watching for resource notifications.");
             tcs.TrySetException(ex);
+            await cancellationTokenSource.CancelAsync().ConfigureAwait(false);
+        }
+
+        // The log watches end with the cancellation; wait for them, so the caller can dispose the token source.
+        try
+        {
+            await Task.WhenAll(logWatchTasks).ConfigureAwait(false);
+        }
+        catch (OperationCanceledException)
+        {
+            // Expected: the watches are cancelled.
         }
     }
 
-    private static async Task WatchResourceLogs(
+    private static async Task WatchResourceLogsAsync(
         TaskCompletionSource tcs,
         string resourceId,
         Predicate<string> predicate,
         ResourceLoggerService resourceLoggerService,
         CancellationTokenSource cancellationTokenSource)
     {
-        await foreach (var logEvent in resourceLoggerService.WatchAsync(resourceId).WithCancellation(cancellationTokenSource.Token).ConfigureAwait(false))
+        try
         {
-            foreach (var line in logEvent)
+            await foreach (var logEvent in resourceLoggerService.WatchAsync(resourceId).WithCancellation(cancellationTokenSource.Token).ConfigureAwait(false))
             {
-                if (predicate(line.Content))
+                foreach (var line in logEvent)
                 {
-                    tcs.SetResult();
-                    await cancellationTokenSource.CancelAsync();
+                    if (predicate(line.Content))
+                    {
+                        // Two resources may log a matching line at the same time; the first one wins.
+                        if (tcs.TrySetResult())
+                        {
+                            await cancellationTokenSource.CancelAsync().ConfigureAwait(false);
+                        }
 
-                    return;
+                        return;
+                    }
                 }
+            }
+        }
+        catch (Exception ex) when (ex is not OperationCanceledException || !cancellationTokenSource.IsCancellationRequested)
+        {
+            // The predicate or the log watch failed: end the wait with the exception, instead of waiting until it's
+            // cancelled. When the wait already has its result, e.g. another resource logged a matching line at the same
+            // time, the exception is ignored.
+            if (tcs.TrySetException(ex))
+            {
+                await cancellationTokenSource.CancelAsync().ConfigureAwait(false);
             }
         }
     }

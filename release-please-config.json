@@ -51,6 +51,15 @@
       "extra-files": [
         "Directory.Build.props"
       ]
+    },
+    "src/Atc.Aspire.Testing": {
+      "component": "Atc.Aspire.Testing",
+      "release-type": "simple",
+      "changelog-path": "CHANGELOG.md",
+      "pull-request-title-pattern": "chore(testing): release version ${version}",
+      "extra-files": [
+        "Directory.Build.props"
+      ]
     }
   },
   "changelog-sections": [
