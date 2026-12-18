@@ -1,3 +1,4 @@
+global using System.Data;
 global using System.Net;
 global using Aspire.Hosting.ApplicationModel;
 global using Atc.Aspire.Hosting.Azure.Kusto;
