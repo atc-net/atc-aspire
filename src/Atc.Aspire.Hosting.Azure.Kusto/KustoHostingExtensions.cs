@@ -110,7 +110,7 @@ public static partial class KustoHostingExtensions
             var connectionString = await db.ConnectionStringExpression.GetValueAsync(ct).ConfigureAwait(false) ??
                 throw new DistributedApplicationException($"ConnectionStringAvailableEvent published for resource '{db.Name}', but the connection string was null.");
 
-            kcsb = new KustoConnectionStringBuilder(connectionString);
+            kcsb = CreateConnectionStringBuilder(connectionString);
         });
 
         var healthCheckKey = $"{kustoDatabase.Name}_check";
@@ -159,6 +159,34 @@ public static partial class KustoHostingExtensions
     }
 
     /// <summary>
+    /// Creates the connection string builder for the clients the health checks and the database creation use, with the
+    /// IPv4 loopback address instead of <c>localhost</c>.
+    /// </summary>
+    /// <remarks>
+    /// Kusto.Data connects with one socket for all addresses of a host. On Linux a socket can't be reused after a failed
+    /// connection attempt, so when <c>localhost</c> resolves to <c>::1</c> first and the emulator only answers on IPv4,
+    /// every request fails and the emulator never turns healthy. The connection strings consumers get keep <c>localhost</c>.
+    /// </remarks>
+    /// <param name="connectionString">The emulator's or a database's connection string.</param>
+    /// <returns>The connection string builder.</returns>
+    internal static KustoConnectionStringBuilder CreateConnectionStringBuilder(
+        string connectionString)
+    {
+        var builder = new KustoConnectionStringBuilder(connectionString);
+
+        if (Uri.TryCreate(builder.DataSource, UriKind.Absolute, out var uri) &&
+            string.Equals(uri.Host, "localhost", StringComparison.OrdinalIgnoreCase))
+        {
+            builder.DataSource = new UriBuilder(uri) { Host = IPAddress.Loopback.ToString() }
+                .Uri
+                .GetLeftPart(UriPartial.Path)
+                .TrimEnd('/');
+        }
+
+        return builder;
+    }
+
+    /// <summary>
     /// Determines the image and tag based on the provided <see cref="KustoContainerImageType"/> type.
     /// </summary>
     /// <param name="imageType">The container image type.</param>
@@ -189,7 +217,7 @@ public static partial class KustoHostingExtensions
             var connectionString = await res.ConnectionStringExpression.GetValueAsync(ct).ConfigureAwait(false) ??
                 throw new DistributedApplicationException($"ConnectionStringAvailableEvent published for resource '{res.Name}', but the connection string was null.");
 
-            kcsb = new KustoConnectionStringBuilder(connectionString);
+            kcsb = CreateConnectionStringBuilder(connectionString);
         });
 
         var healthCheckKey = $"{resource.Name}_check";
