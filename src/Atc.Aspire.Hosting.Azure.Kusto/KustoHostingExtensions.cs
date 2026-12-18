@@ -384,16 +384,6 @@ public static partial class KustoHostingExtensions
                 IconName = "DatabaseSearch",
             });
 
-        resourceBuilder.WithCommand(
-            name: "open-kusto-explorer-web",
-            displayName: "Open in Kusto Explorer (Web)",
-            executeCommand: context => OnOpenInKustoExplorerWeb(resourceBuilder, context),
-            commandOptions: new CommandOptions
-            {
-                UpdateState = UpdateStateWeb,
-                IconName = "DatabaseSearch",
-            });
-
         static ResourceCommandState UpdateStateDesktop(
             UpdateCommandStateContext context)
         {
@@ -407,12 +397,6 @@ public static partial class KustoHostingExtensions
                 ? ResourceCommandState.Enabled
                 : ResourceCommandState.Disabled;
         }
-
-        static ResourceCommandState UpdateStateWeb(
-            UpdateCommandStateContext context)
-            => context.ResourceSnapshot.State?.Text == KnownResourceStates.Running
-                ? ResourceCommandState.Enabled
-                : ResourceCommandState.Disabled;
 
         static async Task<ExecuteCommandResult> OnOpenInKustoExplorerDesktop(
             IResourceBuilder<KustoContainerResource> resourceBuilder,
@@ -429,23 +413,6 @@ public static partial class KustoHostingExtensions
             var result = launcher.TryLaunchKustoExplorer(title: string.Empty, resourceBuilder.Resource.Name, connectionString, requestText: string.Empty);
 
             return result ? CommandResults.Success() : CommandResults.Failure("Failed to launch Kusto Explorer");
-        }
-
-        static async Task<ExecuteCommandResult> OnOpenInKustoExplorerWeb(
-            IResourceBuilder<KustoContainerResource> resourceBuilder,
-            ExecuteCommandContext context)
-        {
-            var connectionString = await resourceBuilder
-                .Resource
-                .ConnectionStringExpression
-                .GetValueAsync(context.CancellationToken)
-                .ConfigureAwait(false) ??
-                throw new DistributedApplicationException($"Connection string for Kusto resource '{resourceBuilder.Resource.Name}' is not set.");
-
-            var launcher = new KustoClientToolLauncher();
-            launcher.TryLaunchKustoWebExplorer(title: string.Empty, resourceBuilder.Resource.Name, connectionString, requestText: string.Empty);
-
-            return CommandResults.Success();
         }
     }
 }

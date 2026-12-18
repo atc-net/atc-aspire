@@ -121,10 +121,11 @@ Connection information is exposed as structured properties on the Aspire dashboa
 
 ## Dashboard Commands
 
-The emulator resource adds commands to the Aspire dashboard for opening the current cluster directly:
+The emulator resource adds a command to the Aspire dashboard for opening the current cluster directly:
 
 - **Open in Kusto Explorer (Desktop)** — launches the [Kusto.Explorer](https://learn.microsoft.com/en-us/azure/data-explorer/kusto/tools/kusto-explorer) desktop client (Windows only).
-- **Open in Kusto Explorer (Web)** — opens the [Azure Data Explorer web UI](https://dataexplorer.azure.com).
+
+There is no command for the Azure Data Explorer web UI, because it doesn't work with the emulator.
 
 ## HealthChecks
 
