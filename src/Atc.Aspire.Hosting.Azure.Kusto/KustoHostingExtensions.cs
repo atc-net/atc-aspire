@@ -117,7 +117,7 @@ public static partial class KustoHostingExtensions
         resourceBuilder.ApplicationBuilder
             .Services
             .AddHealthChecks()
-            .AddKustoHealthCheck(healthCheckKey, isCluster: false, _ => kcsb!);
+            .AddKustoHealthCheck(healthCheckKey, _ => kcsb!);
 
         return resourceBuilder.WithHealthCheck(healthCheckKey);
     }
@@ -204,7 +204,7 @@ public static partial class KustoHostingExtensions
         builder.WithOtlpExporter();
 
     /// <summary>
-    /// Registers the cluster health check and drives automatic database creation once the emulator is ready.
+    /// Registers the emulator's health check and drives automatic database creation once the emulator is ready.
     /// </summary>
     private static void AddKustoHealthChecksAndDatabaseManagement(
         IResourceBuilder<KustoContainerResource> resourceBuilder)
@@ -224,7 +224,7 @@ public static partial class KustoHostingExtensions
         resourceBuilder.ApplicationBuilder
             .Services
             .AddHealthChecks()
-            .AddKustoHealthCheck(healthCheckKey, isCluster: true, _ => kcsb!);
+            .AddKustoHealthCheck(healthCheckKey, _ => kcsb!);
 
         // Create any databases now that the emulator is ready.
         resourceBuilder.OnResourceReady(async (res, evt, ct) =>
