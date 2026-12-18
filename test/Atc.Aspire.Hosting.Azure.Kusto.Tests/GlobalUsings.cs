@@ -1,3 +1,4 @@
+global using System.Globalization;
 global using System.Net;
 global using System.Net.Http.Json;
 global using System.Net.Sockets;
@@ -6,5 +7,6 @@ global using Aspire.Hosting;
 global using Aspire.Hosting.ApplicationModel;
 global using Atc.Aspire.Testing;
 global using Atc.XUnit;
+global using Kusto.Data.Exceptions;
 global using Microsoft.Extensions.DependencyInjection;
 global using Microsoft.Extensions.Diagnostics.HealthChecks;

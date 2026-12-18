@@ -128,7 +128,7 @@ The emulator resource adds commands to the Aspire dashboard for opening the curr
 
 ## HealthChecks
 
-The integration adds two-tier health checks automatically: a cluster-level check on the emulator resource and a database-level check on each added database. A built-in resilience pipeline retries transient failures while databases and scripts are being provisioned.
+The integration adds two-tier health checks automatically: one on the emulator resource, which is healthy once its default database (`NetDefaultDB`) answers a query, and one on each added database, which is healthy once that database answers a query. A built-in resilience pipeline retries transient failures while databases and scripts are being provisioned.
 
 # Requirements
 
