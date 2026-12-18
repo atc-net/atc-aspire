@@ -1,3 +1,9 @@
+global using System.Diagnostics.CodeAnalysis;
+global using System.Reflection;
+global using System.Runtime.ExceptionServices;
+global using System.Security.Cryptography;
+global using Aspire.Hosting;
+global using Aspire.Hosting.ApplicationModel;
 global using Aspire.Hosting.Testing;
 global using Microsoft.Extensions.Configuration;
 global using Microsoft.Extensions.DependencyInjection;

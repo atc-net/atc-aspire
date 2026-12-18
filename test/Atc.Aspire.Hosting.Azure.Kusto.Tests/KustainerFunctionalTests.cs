@@ -11,7 +11,7 @@ public class KustainerFunctionalTests
     [Fact]
     public async Task VerifyKustainerResource()
     {
-        await using var builder = TestDistributedApplicationBuilder.Create(output);
+        await using var builder = TestDistributedApplicationBuilder.Create<Projects.Atc_Aspire_Hosting_Azure_Kusto_AppHost>(output);
         var kustainer = builder.AddKustainer();
 
         await using var app = await builder.BuildAsync(TestContext.Current.CancellationToken);

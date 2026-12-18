@@ -13,6 +13,7 @@
     <Project Path="src/Atc.Aspire.Hosting.Azure.Kusto/Atc.Aspire.Hosting.Azure.Kusto.csproj" />
     <Project Path="src/Atc.Aspire.Hosting.Azure.IoTEdge/Atc.Aspire.Hosting.Azure.IoTEdge.csproj" />
     <Project Path="src/Atc.Aspire.Hosting.Azure.IoTHub/Atc.Aspire.Hosting.Azure.IoTHub.csproj" />
+    <Project Path="src/Atc.Aspire.Testing/Atc.Aspire.Testing.csproj" />
   </Folder>
   <Folder Name="/src/shared/">
     <File Path="src/shared/HealthChecksExtensions.cs" />
@@ -23,6 +24,6 @@
     <Project Path="test/Atc.Aspire.Hosting.Azure.Kusto.Tests/Atc.Aspire.Hosting.Azure.Kusto.Tests.csproj" />
     <Project Path="test/Atc.Aspire.Hosting.Azure.IoTEdge.Tests/Atc.Aspire.Hosting.Azure.IoTEdge.Tests.csproj" />
     <Project Path="test/Atc.Aspire.Hosting.Azure.IoTHub.Tests/Atc.Aspire.Hosting.Azure.IoTHub.Tests.csproj" />
-    <Project Path="test/Atc.Aspire.Testing/Atc.Aspire.Testing.csproj" />
+    <Project Path="test/Atc.Aspire.Testing.Tests/Atc.Aspire.Testing.Tests.csproj" />
   </Folder>
 </Solution>

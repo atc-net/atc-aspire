@@ -13,6 +13,8 @@ This repository contains various host and client integration packages for [Aspir
   - [Atc.Aspire.Hosting.Azure.IoTHub](#atcaspirehostingazureiothub)
 - [Client integrations](#client-integrations)
   - [Atc.Aspire.Azure.Kusto](#atcaspireazurekusto)
+- [Testing](#testing)
+  - [Atc.Aspire.Testing](#atcaspiretesting)
 - [Requirements](#requirements)
 - [How to contribute](#how-to-contribute)
 
@@ -58,6 +60,16 @@ Read more in the package [README.md](./src/Atc.Aspire.Hosting.Azure.IoTHub/READM
 The `Atc.Aspire.Azure.Kusto` package wraps the [Atc.Kusto](https://github.com/atc-net/atc-kusto) package as an Aspire Client Integration.
 
 Read more in the package [README.md](./src/Atc.Aspire.Azure.Kusto/README.md)
+
+# Testing
+
+## Atc.Aspire.Testing
+
+[![NuGet Version](https://img.shields.io/nuget/v/atc.aspire.testing.svg?logo=nuget&style=for-the-badge)](https://www.nuget.org/packages/atc.aspire.testing)
+
+The `Atc.Aspire.Testing` package has helpers for testing Aspire AppHosts and resources with xunit.v3: a fixture that starts an AppHost for a test class or collection, a builder for an application built inside a test, waiting for a log text, and starting a resource and waiting for its exit code.
+
+Read more in the package [README.md](./src/Atc.Aspire.Testing/README.md)
 
 # Requirements
 

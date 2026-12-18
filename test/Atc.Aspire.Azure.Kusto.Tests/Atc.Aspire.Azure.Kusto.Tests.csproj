@@ -7,7 +7,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\..\src\Atc.Aspire.Azure.Kusto\Atc.Aspire.Azure.Kusto.csproj" />
-    <ProjectReference Include="..\Atc.Aspire.Testing\Atc.Aspire.Testing.csproj" />
+    <ProjectReference Include="..\..\src\Atc.Aspire.Testing\Atc.Aspire.Testing.csproj" />
   </ItemGroup>
 
 </Project>
