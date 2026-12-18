@@ -55,4 +55,23 @@ public sealed class AddKustainerTests
 
         Assert.Equal("http://localhost:8080", connectionString);
     }
+
+    [Fact]
+    public void KustainerHasTheDesktopExplorerCommandOnly()
+    {
+        // Arrange
+        var appBuilder = DistributedApplication.CreateBuilder();
+
+        // Act
+        var kustainer = appBuilder.AddKustainer();
+
+        // Assert
+        var commandNames = kustainer.Resource.Annotations
+            .OfType<ResourceCommandAnnotation>()
+            .Select(c => c.Name)
+            .ToList();
+
+        Assert.Contains("open-kusto-explorer-desktop", commandNames);
+        Assert.DoesNotContain("open-kusto-explorer-web", commandNames);
+    }
 }
