@@ -17,6 +17,15 @@ public static partial class KustoHostingExtensions
     [LoggerMessage(Level = LogLevel.Information, Message = "Completed custom creation script for database '{DatabaseName}'")]
     private static partial void LogCompletedCreationScript(ILogger logger, string databaseName);
 
+    [LoggerMessage(Level = LogLevel.Information, Message = "Attached existing database '{DatabaseName}' from the data volume")]
+    private static partial void LogAttachedDatabase(ILogger logger, string databaseName);
+
+    [LoggerMessage(Level = LogLevel.Debug, Message = "No database '{DatabaseName}' to attach from the data volume: {Reason}")]
+    private static partial void LogNoDatabaseToAttach(ILogger logger, string databaseName, string reason);
+
+    [LoggerMessage(Level = LogLevel.Information, Message = "Skipped the custom creation script for attached database '{DatabaseName}'")]
+    private static partial void LogSkippedCreationScript(ILogger logger, string databaseName);
+
     [LoggerMessage(Level = LogLevel.Error, Message = "Failed to create database '{DatabaseName}'")]
     private static partial void LogFailedToCreateDatabase(ILogger logger, Exception exception, string databaseName);
 
@@ -126,7 +135,9 @@ public static partial class KustoHostingExtensions
     /// Defines the script used to create the database.
     /// </summary>
     /// <remarks>
-    /// This script is executed against the Kustainer emulator when the database becomes available.
+    /// This script is executed against the Kustainer emulator when the database has been created. It doesn't run for a
+    /// database that is attached from a data volume (see
+    /// <see cref="WithDataVolume(IResourceBuilder{KustoContainerResource}, string?)"/>).
     /// </remarks>
     /// <param name="builder">The resource builder to configure.</param>
     /// <param name="script">KQL script to create databases, tables, or data.</param>
@@ -144,8 +155,13 @@ public static partial class KustoHostingExtensions
     }
 
     /// <summary>
-    /// Adds a named volume for the data folder to a Kusto container resource.
+    /// Adds a named volume for the data folder to a Kusto container resource, so its databases and their data are kept
+    /// between AppHost runs.
     /// </summary>
+    /// <remarks>
+    /// The volume is mounted at <c>/kustodata</c>, where the databases are persisted. When the container is recreated, each
+    /// database is attached from the volume and its creation script doesn't run again. Remove the volume to start over.
+    /// </remarks>
     /// <param name="builder">The resource builder.</param>
     /// <param name="name">The name of the volume. Defaults to an auto-generated name based on the application and resource names.</param>
     /// <returns>The <see cref="IResourceBuilder{T}"/>.</returns>
@@ -155,7 +171,7 @@ public static partial class KustoHostingExtensions
     {
         ArgumentNullException.ThrowIfNull(builder);
 
-        return builder.WithVolume(name ?? VolumeNameGenerator.Generate(builder, "data"), "/kusto/tmp/Kusto.Personal");
+        return builder.WithVolume(name ?? VolumeNameGenerator.Generate(builder, "data"), KustoEmulatorContainerDefaults.DefaultDataPath);
     }
 
     /// <summary>
@@ -267,7 +283,22 @@ public static partial class KustoHostingExtensions
 
         try
         {
-            // 1. Always ensure the database exists.
+            // 1. With a data volume, a database from an earlier run is attached from it, with its data, and its creation
+            //    script doesn't run again.
+            if (HasDataVolume(databaseResource.Parent) &&
+                await TryAttachDatabaseAsync(adminProvider, databaseName, crp, logger, cancellationToken).ConfigureAwait(false))
+            {
+                LogAttachedDatabase(logger, databaseName);
+
+                if (customScript is not null)
+                {
+                    LogSkippedCreationScript(logger, databaseName);
+                }
+
+                return;
+            }
+
+            // 2. Otherwise the database is created, unless it already exists (e.g. NetDefaultDB).
             var createDatabaseCommand = KustoEmulatorContainerDefaults.DefaultCreateDatabaseCommand(databaseName);
             await KustoEmulatorResiliencePipelines.Default.ExecuteAsync(
                 async _ => await adminProvider.ExecuteControlCommandAsync(databaseName, createDatabaseCommand, crp).ConfigureAwait(false),
@@ -275,7 +306,7 @@ public static partial class KustoHostingExtensions
 
             LogDatabaseCreated(logger, databaseName);
 
-            // 2. Run the custom creation script (tables, functions, seed data) against the database, if provided.
+            // 3. Run the custom creation script (tables, functions, seed data) against the database, if provided.
             if (customScript is not null)
             {
                 LogExecutingCreationScript(logger, databaseName);
@@ -294,6 +325,49 @@ public static partial class KustoHostingExtensions
             {
                 State = KnownResourceStates.FailedToStart,
             }).ConfigureAwait(false);
+        }
+    }
+
+    private static bool HasDataVolume(KustoContainerResource resource)
+        => resource.Annotations
+            .OfType<ContainerMountAnnotation>()
+            .Any(m => string.Equals(m.Target.TrimEnd('/'), KustoEmulatorContainerDefaults.DefaultDataPath, StringComparison.Ordinal));
+
+    /// <summary>
+    /// Attaches the database from the data volume, if an earlier run persisted it there.
+    /// </summary>
+    /// <returns><see langword="true"/> when the database was attached; <see langword="false"/> when the volume has no such database.</returns>
+    /// <exception cref="DistributedApplicationException">
+    /// The volume has the database, but the emulator can't attach it, e.g. because it was only partly written.
+    /// </exception>
+    private static async Task<bool> TryAttachDatabaseAsync(
+        ICslAdminProvider adminProvider,
+        string databaseName,
+        ClientRequestProperties crp,
+        ILogger logger,
+        CancellationToken cancellationToken)
+    {
+        var attachDatabaseCommand = KustoEmulatorContainerDefaults.DefaultAttachDatabaseCommand(databaseName);
+
+        try
+        {
+            await KustoEmulatorResiliencePipelines.Default.ExecuteAsync(
+                async _ => await adminProvider.ExecuteControlCommandAsync(KustoContainerResource.DefaultDbName, attachDatabaseCommand, crp).ConfigureAwait(false),
+                cancellationToken).ConfigureAwait(false);
+
+            return true;
+        }
+        catch (KustoException ex) when (ex.FailureCode == (int)HttpStatusCode.NotFound)
+        {
+            // "Persistent storage path '.../md' does not exist": the volume has no such database yet.
+            LogNoDatabaseToAttach(logger, databaseName, ex.Message);
+            return false;
+        }
+        catch (KustoException ex)
+        {
+            throw new DistributedApplicationException(
+                $"Attaching database '{databaseName}' from the data volume failed: {ex.Message} Remove the volume to start over.",
+                ex);
         }
     }
 

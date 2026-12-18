@@ -4,6 +4,7 @@ global using Atc.Aspire.Hosting.Azure.Kusto;
 global using Kusto.Cloud.Platform.Utils;
 global using Kusto.Data;
 global using Kusto.Data.Common;
+global using Kusto.Data.Exceptions;
 global using Kusto.Data.Net.Client;
 global using Kusto.Data.Utils;
 global using Microsoft.Extensions.DependencyInjection;

@@ -1,14 +1,13 @@
 var builder = DistributedApplication.CreateBuilder(args);
 
-var kusto = builder
-    .AddKustainer()
-    .WithDataVolume();
+var kusto = builder.AddKustainer();
 
-// The database is created automatically when the emulator is ready.
-// WithCreationScript runs a KQL script against the database afterwards - here it
-// creates the 'Todo' table (schema inferred from the datatable) and seeds it with rows.
+// The 'todo' database is created automatically when the emulator is ready. WithCreationScript
+// runs a KQL script against it once it is created - here it creates the 'Todo' table (schema
+// inferred from the datatable) and seeds it. Without a data volume, every run starts from an
+// empty emulator, so the script runs on every run.
 var database = kusto
-    .AddDatabase("kusto", KustoContainerResource.DefaultDbName)
+    .AddDatabase("kusto", "todo")
     .WithCreationScript(
         """
         .set-or-replace Todo <|
