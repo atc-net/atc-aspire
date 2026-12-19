@@ -160,7 +160,7 @@ public static partial class KustoHostingExtensions
         string script)
     {
         ArgumentNullException.ThrowIfNull(builder);
-        ArgumentNullException.ThrowIfNull(script);
+        ArgumentException.ThrowIfNullOrWhiteSpace(script);
 
         builder.WithAnnotation(new KustoCreateDatabaseScriptAnnotation(script));
 
