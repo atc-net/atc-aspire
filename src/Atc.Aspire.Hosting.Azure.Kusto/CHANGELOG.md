@@ -1,5 +1,25 @@
 # Changelog
 
+## [1.6.0](https://github.com/atc-net/atc-aspire/compare/Atc.Aspire.Hosting.Azure.Kusto@v1.5.2...Atc.Aspire.Hosting.Azure.Kusto@v1.6.0) (2026-12-19)
+
+
+### New features
+
+* **kusto-hosting:** add WithCreationScripts to run several commands when a database is created ([62851a8](https://github.com/atc-net/atc-aspire/commit/62851a86bdb4c5f466ab75dd655868eb5b4d5b1c))
+* **kusto-hosting:** warn when the creation script of a kept database has changed ([fe75533](https://github.com/atc-net/atc-aspire/commit/fe75533da503d788b04962df45075fe48ad49195))
+
+
+### Bug fixes
+
+* **kusto-hosting:** connect the health checks and database creation to 127.0.0.1, so the emulator turns healthy on Linux ([4a34023](https://github.com/atc-net/atc-aspire/commit/4a34023ba35c6e2ee4a7057f5565e75aa07e6fa3))
+* **kusto-hosting:** keep the databases in the data volume and attach them when the container is recreated ([585b626](https://github.com/atc-net/atc-aspire/commit/585b626da7eeae15e493216ff98198a18331538b))
+* **kusto-hosting:** log expected health check failures without their stack traces ([de5f889](https://github.com/atc-net/atc-aspire/commit/de5f889d4498ef03ba697d9a47bb2e0c1a50c980))
+* **kusto-hosting:** reject an empty creation script ([e1479c3](https://github.com/atc-net/atc-aspire/commit/e1479c3ac4c4175275d05760949f78377b292b6b))
+* **kusto-hosting:** remove the dashboard command that opens the web explorer ([67c05d9](https://github.com/atc-net/atc-aspire/commit/67c05d9b85daa1076e5a3a303fefd60c6cccaddf))
+* **kusto-hosting:** report a database healthy only after its creation script has completed ([0b2b01e](https://github.com/atc-net/atc-aspire/commit/0b2b01ea7b414e555c634fe88e9dd44046bf96e1))
+* **kusto-hosting:** report the emulator healthy only once its default database answers queries ([5c0561c](https://github.com/atc-net/atc-aspire/commit/5c0561c97428b0fff28a24d30fd9c4311c888cfa))
+* **kusto-hosting:** update Microsoft.Azure.Kusto.Data to 14.2.4 and pin Microsoft.Bcl.Cryptography 10.0.16 ([9316cb7](https://github.com/atc-net/atc-aspire/commit/9316cb7c6cf0b61c89d715d4acd17d36233ab184))
+
 ## [1.5.2](https://github.com/atc-net/atc-aspire/compare/Atc.Aspire.Hosting.Azure.Kusto@v1.5.1...Atc.Aspire.Hosting.Azure.Kusto@v1.5.2) (2026-12-08)
 
 
