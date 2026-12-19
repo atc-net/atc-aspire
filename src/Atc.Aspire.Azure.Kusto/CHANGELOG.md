@@ -1,5 +1,16 @@
 # Changelog
 
+## [2.0.0](https://github.com/atc-net/atc-aspire/compare/Atc.Aspire.Azure.Kusto@v1.8.0...Atc.Aspire.Azure.Kusto@v2.0.0) (2026-12-19)
+
+
+### ⚠ BREAKING CHANGES
+
+* **kusto:** apps that use this package get Atc.Kusto 5.0, which includes the breaking changes of Atc.Kusto 4.0 and 5.0. Whether an app needs changes depends on which Atc.Kusto features it uses; see "Upgrading to Atc.Kusto 5.0" in the package README.
+
+### New features
+
+* **kusto:** update Atc.Kusto to 5.0.0 ([5f03b07](https://github.com/atc-net/atc-aspire/commit/5f03b0738bbd6faaac8aaaaba6666133b6ba3e54))
+
 ## [1.8.0](https://github.com/atc-net/atc-aspire/compare/Atc.Aspire.Azure.Kusto@v1.7.0...Atc.Aspire.Azure.Kusto@v1.8.0) (2026-09-02)
 
 
