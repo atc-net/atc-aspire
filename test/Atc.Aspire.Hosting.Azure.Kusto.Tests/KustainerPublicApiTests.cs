@@ -60,6 +60,23 @@ public sealed class KustainerPublicApiTests
         Assert.Equal(nameof(builder), exception.ParamName);
     }
 
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   ")]
+    public void WithCreationScriptShouldThrowWhenTheScriptIsEmpty(
+        string? script)
+    {
+        // Arrange
+        var builder = DistributedApplication.CreateBuilder().AddKustainer().AddDatabase("mydb");
+
+        // Act
+        var exception = Record.Exception(() => builder.WithCreationScript(script!));
+
+        // Assert
+        Assert.Equal(nameof(script), Assert.IsAssignableFrom<ArgumentException>(exception).ParamName);
+    }
+
     [Fact]
     public void WithCreationScriptsShouldThrowWhenBuilderIsNull()
     {
