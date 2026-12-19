@@ -17,6 +17,10 @@ public sealed class KustainerDataVolumeTests
 
     private const string DatabaseAttached = "Attached existing database";
 
+    private const string ScriptSkipped = "Skipped the custom creation script";
+
+    private const string ScriptChanged = "it has changed since it completed";
+
     private static readonly TimeSpan StartTimeout = TimeSpan.FromMinutes(10);
 
     private readonly ITestOutputHelper output;
@@ -72,6 +76,68 @@ public sealed class KustainerDataVolumeTests
         {
             await RemoveVolumeAsync(volumeName);
         }
+    }
+
+    [Fact]
+    public async Task DataVolumeWarnsWhenTheCreationScriptHasChanged()
+    {
+        // Arrange: the second run's creation script differs from the one that completed in the first run
+        var cancellationToken = TestContext.Current.CancellationToken;
+        var volumeName = $"atc-kusto-test-{Guid.NewGuid():N}";
+
+        try
+        {
+            // Act: run the AppHost twice with the same volume; every run gets a new container
+            var firstRun = await RunUntilCreationScriptOutcomeAsync(volumeName, ".create-merge table T (a: string)", cancellationToken);
+            var secondRun = await RunUntilCreationScriptOutcomeAsync(volumeName, ".create-merge table T (a: string, b: string)", cancellationToken);
+
+            // Assert: the first run ran the script; the second skipped the changed script and said so
+            Assert.Contains(ScriptCompleted, firstRun, StringComparison.Ordinal);
+            Assert.Contains(ScriptChanged, secondRun, StringComparison.Ordinal);
+        }
+        finally
+        {
+            await RemoveVolumeAsync(volumeName);
+        }
+    }
+
+    /// <summary>
+    /// Runs the AppHost once with a database whose creation script is <paramref name="script"/>, and returns the
+    /// database's log line that says whether the script ran or was skipped.
+    /// </summary>
+    private async Task<string> RunUntilCreationScriptOutcomeAsync(
+        string volumeName,
+        string script,
+        CancellationToken cancellationToken)
+    {
+        await using var builder = TestDistributedApplicationBuilder.Create<Projects.Atc_Aspire_Hosting_Azure_Kusto_AppHost>(output);
+        var database = builder
+            .AddKustainer()
+            .WithDataVolume(volumeName)
+            .AddDatabase("changeddb")
+            .WithCreationScript(script);
+
+        await using var app = await builder.BuildAsync(cancellationToken);
+        await app.StartAsync(cancellationToken);
+
+        string? outcome = null;
+        await app.WaitForTextAsync(
+                line =>
+                {
+                    if (!line.Contains(ScriptCompleted, StringComparison.Ordinal) &&
+                        !line.Contains(ScriptSkipped, StringComparison.Ordinal))
+                    {
+                        return false;
+                    }
+
+                    outcome = line;
+                    return true;
+                },
+                database.Resource.Name,
+                cancellationToken)
+            .WaitAsync(StartTimeout, cancellationToken);
+
+        return outcome!;
     }
 
     /// <summary>
