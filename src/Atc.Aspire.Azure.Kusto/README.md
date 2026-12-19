@@ -16,6 +16,7 @@ The `Atc.Aspire.Azure.Kusto` package provides an Aspire Client Integration for A
     - [Using a Connection String](#using-a-connection-string)
     - [Using Aspire Configuration](#using-aspire-configuration)
     - [Inline Configuration](#inline-configuration)
+- [Upgrading to Atc.Kusto 5.0](#upgrading-to-atckusto-50)
 - [Requirements](#requirements)
 - [How to contribute](#how-to-contribute)
 
@@ -48,9 +49,9 @@ For more information on consuming the IKustoProcessor, refer to the [Atc.Kusto d
 ```csharp
 public class MyService(IKustoProcessor kustoProcessor)
 {
-    public async Task ProcessQueryAsync()
+    public async Task ProcessQueryAsync(CancellationToken cancellationToken)
     {
-        var result = await processor.ExecuteQuery(
+        var result = await kustoProcessor.ExecuteQuery(
             new TodoQuery(),
             cancellationToken);
         Console.WriteLine(result);
@@ -113,6 +114,19 @@ builder.ConfigureAzureDataExplorer("kusto", settings =>
     settings.DatabaseName = "MyDatabase";
 });
 ```
+
+# Upgrading to Atc.Kusto 5.0
+
+This package now depends on Atc.Kusto 5.0. Your code uses Atc.Kusto's types (`IKustoProcessor`, your queries), so the breaking changes in Atc.Kusto 4.0 and 5.0 reach you when you update this package:
+
+- **Failed and cancelled queries throw.** `ExecuteQuery` and `ExecutePagedQuery` throw the Kusto SDK's exception when a query fails, and `OperationCanceledException` when it is cancelled, instead of returning `null` (4.0).
+- **Custom result mapping gets the serializer settings.** `IKustoQuery<T>.ReadResult` and `IKustoStreamingQuery<T>.MapRecord` take a second `JsonSerializerOptions` parameter; pass it on, e.g. `reader.ReadObjects<Team>(serializerOptions)` (4.0).
+- **Streaming queries map records.** `IKustoStreamingQuery<T>.MapDataRow(DataRow)` is replaced by `MapRecord(IDataRecord)`, and `AtcStreamingQueryOptions.ProgressiveEnabled` defaults to `false` (4.0).
+- **Paging tokens changed.** Continuation tokens from earlier versions are rejected (4.0).
+- **`MapDataRow<T>()` on `DataRow` is removed.** Use `table.CreateDataReader()` and `ReadObjects<T>` (5.0).
+- **`QueryTimeout` is validated.** Zero, negative or above 1 hour throws `ArgumentOutOfRangeException` (5.0).
+
+See [Upgrading to 5.0](https://github.com/atc-net/atc-kusto#upgrading-to-50) and [Upgrading to 4.0](https://github.com/atc-net/atc-kusto#upgrading-to-40) in the Atc.Kusto README for the details.
 
 # Requirements
 
