@@ -28,7 +28,10 @@ internal static class KustainerHealthCheckBuilderExtensions
 
         return builder.Add(new HealthCheckRegistration(
             name,
-            sp => new KustainerHealthCheck(kcsbFactory(sp), database),
+            sp => new KustainerHealthCheck(
+                kcsbFactory(sp),
+                database,
+                sp.GetService<IHostApplicationLifetime>()?.ApplicationStopping ?? CancellationToken.None),
             failureStatus: null,
             tags: null,
             timeout: null));

@@ -10,5 +10,6 @@ global using Kusto.Data.Net.Client;
 global using Kusto.Data.Utils;
 global using Microsoft.Extensions.DependencyInjection;
 global using Microsoft.Extensions.Diagnostics.HealthChecks;
+global using Microsoft.Extensions.Hosting;
 global using Microsoft.Extensions.Logging;
 global using Polly;

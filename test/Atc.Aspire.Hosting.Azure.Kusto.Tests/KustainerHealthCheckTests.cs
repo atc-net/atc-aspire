@@ -82,10 +82,138 @@ public sealed class KustainerHealthCheckTests
         // Assert
         var entry = Assert.Single(report.Entries).Value;
         Assert.Equal(HealthStatus.Unhealthy, entry.Status);
-        Assert.IsType<EntityNotFoundException>(entry.Exception);
+        Assert.Equal("The database 'NetDefaultDB' can't be queried yet.", entry.Description);
+        Assert.Null(entry.Exception);
 
         await cts.CancelAsync();
         await serving;
+    }
+
+    [Fact]
+    public async Task HealthCheckIsUnhealthyWithoutExceptionWhenItIsCancelled()
+    {
+        // Arrange: the listener never accepts, so the request waits for an answer until the check is cancelled, as when
+        // the AppHost stops during a check.
+        using var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        var port = ((IPEndPoint)listener.LocalEndpoint).Port;
+
+        var healthCheck = new KustainerHealthCheck(
+            KustoHostingExtensions.CreateConnectionStringBuilder($"http://localhost:{port}"));
+
+        using var cts = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        cts.CancelAfter(TimeSpan.FromSeconds(1));
+
+        // Act
+        var result = await healthCheck.CheckHealthAsync(new HealthCheckContext(), cts.Token);
+
+        // Assert
+        Assert.Equal(HealthStatus.Unhealthy, result.Status);
+        Assert.Equal("The health check was cancelled.", result.Description);
+        Assert.Null(result.Exception);
+    }
+
+    [Fact]
+    public async Task HealthCheckIsUnhealthyWithoutExceptionWhileTheAppHostIsStopping()
+    {
+        // Arrange: nothing listens on the port, as when the emulator has been stopped before the AppHost.
+        int port;
+
+        using (var listener = new TcpListener(IPAddress.Loopback, 0))
+        {
+            listener.Start();
+            port = ((IPEndPoint)listener.LocalEndpoint).Port;
+            listener.Stop();
+        }
+
+        using var applicationStopping = new CancellationTokenSource();
+        await applicationStopping.CancelAsync();
+
+        var healthCheck = new KustainerHealthCheck(
+            KustoHostingExtensions.CreateConnectionStringBuilder($"http://localhost:{port}"),
+            database: null,
+            applicationStopping.Token);
+
+        // Act
+        var result = await healthCheck.CheckHealthAsync(new HealthCheckContext(), TestContext.Current.CancellationToken);
+
+        // Assert
+        Assert.Equal(HealthStatus.Unhealthy, result.Status);
+        Assert.Equal("The AppHost is stopping.", result.Description);
+        Assert.Null(result.Exception);
+    }
+
+    [Fact]
+    public async Task HealthCheckIsUnhealthyWithoutExceptionWhileTheEmulatorCannotBeReached()
+    {
+        // Arrange: nothing listens on the port, as while the emulator's container is starting.
+        int port;
+
+        using (var listener = new TcpListener(IPAddress.Loopback, 0))
+        {
+            listener.Start();
+            port = ((IPEndPoint)listener.LocalEndpoint).Port;
+            listener.Stop();
+        }
+
+        var healthCheck = new KustainerHealthCheck(
+            KustoHostingExtensions.CreateConnectionStringBuilder($"http://localhost:{port}"));
+
+        // Act
+        var result = await healthCheck.CheckHealthAsync(new HealthCheckContext(), TestContext.Current.CancellationToken);
+
+        // Assert: the reason is kept in the description, without the exception and its stack trace.
+        Assert.Equal(HealthStatus.Unhealthy, result.Status);
+        Assert.StartsWith("The emulator can't be reached yet: ", result.Description, StringComparison.Ordinal);
+        Assert.Null(result.Exception);
+    }
+
+    [Fact]
+    public async Task HealthCheckIsUnhealthyWithoutExceptionWhileTheEmulatorDropsTheConnection()
+    {
+        // Arrange: the port accepts connections and closes them, as Docker's port proxy does before the emulator listens.
+        using var listener = new TcpListener(IPAddress.Loopback, 0);
+        listener.Start();
+        var port = ((IPEndPoint)listener.LocalEndpoint).Port;
+
+        using var cts = CancellationTokenSource.CreateLinkedTokenSource(TestContext.Current.CancellationToken);
+        cts.CancelAfter(TimeSpan.FromSeconds(60));
+        var dropping = AcceptAndCloseAsync(listener, cts.Token);
+
+        var healthCheck = new KustainerHealthCheck(
+            KustoHostingExtensions.CreateConnectionStringBuilder($"http://localhost:{port}"));
+
+        // Act
+        var result = await healthCheck.CheckHealthAsync(new HealthCheckContext(), cts.Token);
+
+        // Assert
+        Assert.Equal(HealthStatus.Unhealthy, result.Status);
+        Assert.StartsWith("The emulator can't be reached yet: ", result.Description, StringComparison.Ordinal);
+        Assert.Null(result.Exception);
+
+        await cts.CancelAsync();
+        await dropping;
+    }
+
+    /// <summary>
+    /// Accepts every connection and closes it without an answer, until cancelled.
+    /// </summary>
+    private static async Task AcceptAndCloseAsync(
+        TcpListener listener,
+        CancellationToken cancellationToken)
+    {
+        try
+        {
+            while (true)
+            {
+                using var client = await listener.AcceptTcpClientAsync(cancellationToken);
+                client.Client.Close();
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            // The test is done.
+        }
     }
 
     private static Socket? TryBindIPv6Loopback(int port)
