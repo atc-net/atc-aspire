@@ -61,6 +61,49 @@ public sealed class KustainerPublicApiTests
     }
 
     [Fact]
+    public void WithCreationScriptsShouldThrowWhenBuilderIsNull()
+    {
+        // Arrange
+        IResourceBuilder<KustoDatabaseResource> builder = null!;
+
+        // Act
+        var exception = Record.Exception(() => builder.WithCreationScripts(".show tables"));
+
+        // Assert
+        Assert.Equal(nameof(builder), Assert.IsType<ArgumentNullException>(exception).ParamName);
+    }
+
+    [Fact]
+    public void WithCreationScriptsShouldThrowWhenNoScriptIsGiven()
+    {
+        // Arrange
+        var builder = DistributedApplication.CreateBuilder().AddKustainer().AddDatabase("mydb");
+
+        // Act
+        var exception = Record.Exception(() => builder.WithCreationScripts());
+
+        // Assert
+        Assert.Equal("scripts", Assert.IsType<ArgumentException>(exception).ParamName);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("")]
+    [InlineData("   ")]
+    public void WithCreationScriptsShouldThrowWhenAScriptIsEmpty(
+        string? emptyScript)
+    {
+        // Arrange
+        var builder = DistributedApplication.CreateBuilder().AddKustainer().AddDatabase("mydb");
+
+        // Act
+        var exception = Record.Exception(() => builder.WithCreationScripts(".create-merge table T (a: string)", emptyScript!));
+
+        // Assert
+        Assert.Equal("scripts", Assert.IsType<ArgumentException>(exception).ParamName);
+    }
+
+    [Fact]
     public void CtorKustoContainerResourceShouldThrowWhenNameIsNull()
     {
         // Arrange
