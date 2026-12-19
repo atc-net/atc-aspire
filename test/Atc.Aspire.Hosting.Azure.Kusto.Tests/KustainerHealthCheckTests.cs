@@ -6,7 +6,7 @@ public sealed class KustainerHealthCheckTests
     [InlineData("http://localhost:1234", "http://127.0.0.1:1234", null)]
     [InlineData("http://LocalHost:1234;Initial Catalog=TestDb", "http://127.0.0.1:1234", "TestDb")]
     [InlineData("http://127.0.0.1:1234", "http://127.0.0.1:1234", null)]
-    [InlineData("http://kusto.example:1234", "http://kusto.example:1234", null)]
+    [InlineData("https://kusto.example:1234", "https://kusto.example:1234", null)]
     public void CreateConnectionStringBuilderUsesIPv4LoopbackForLocalhost(
         string connectionString,
         string expectedDataSource,
