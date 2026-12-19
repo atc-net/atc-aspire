@@ -118,6 +118,26 @@ public sealed class AddDatabaseTests
     }
 
     [Fact]
+    public void WithCreationScriptsRunsTheScriptsAsOneScriptThatStopsAtTheFirstError()
+    {
+        // Arrange
+        var appBuilder = DistributedApplication.CreateBuilder();
+
+        // Act
+        var database = appBuilder
+            .AddKustainer()
+            .AddDatabase("mydb")
+            .WithCreationScripts(".create-merge table T (a: string)", ".create-or-alter function F() { T }");
+
+        // Assert
+        Assert.Equal(
+            ".execute database script with (ThrowOnErrors = true) <|\n" +
+            ".create-merge table T (a: string)\n\n" +
+            ".create-or-alter function F() { T }",
+            database.Resource.GetCreationScript());
+    }
+
+    [Fact]
     public void GetCreationScriptReturnsNullWhenNoScriptProvided()
     {
         // Arrange

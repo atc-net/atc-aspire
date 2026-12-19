@@ -141,9 +141,16 @@ public static partial class KustoHostingExtensions
     /// Defines the script used to create the database.
     /// </summary>
     /// <remarks>
-    /// This script is executed against the Kustainer emulator when the database has been created. It doesn't run for a
-    /// database that is attached from a data volume (see
-    /// <see cref="WithDataVolume(IResourceBuilder{KustoContainerResource}, string?)"/>).
+    /// This script is executed against the Kustainer emulator once the database exists. When it has completed, the database
+    /// is marked with the function <c>AtcAspireCreationCompleted()</c> (folder <c>atc-aspire</c>), and the script doesn't
+    /// run again for that database while it is kept: on a data volume (see
+    /// <see cref="WithDataVolume(IResourceBuilder{KustoContainerResource}, string?)"/>) or in a container that is reused.
+    /// A script that failed or was interrupted runs again on the next start.
+    /// <para>
+    /// The script runs as one control command. To run several commands, use
+    /// <see cref="WithCreationScripts(IResourceBuilder{KustoDatabaseResource}, string[])"/>. A later call to either method
+    /// replaces the script.
+    /// </para>
     /// </remarks>
     /// <param name="builder">The resource builder to configure.</param>
     /// <param name="script">KQL script to create databases, tables, or data.</param>
@@ -158,6 +165,40 @@ public static partial class KustoHostingExtensions
         builder.WithAnnotation(new KustoCreateDatabaseScriptAnnotation(script));
 
         return builder;
+    }
+
+    /// <summary>
+    /// Defines several control commands to run, in order, when the database has been created, e.g. to create its tables
+    /// and functions and add seed data.
+    /// </summary>
+    /// <remarks>
+    /// The commands run as one <c>.execute database script</c> that stops at the first command that fails; the database
+    /// then fails to start and its health check stays unhealthy. Like <see cref="WithCreationScript"/>, the script runs once
+    /// per database, and a later call to either method replaces it.
+    /// </remarks>
+    /// <param name="builder">The resource builder to configure.</param>
+    /// <param name="scripts">The control commands, e.g. <c>.create-merge table T (a: string)</c>.</param>
+    /// <returns>The resource builder.</returns>
+    public static IResourceBuilder<KustoDatabaseResource> WithCreationScripts(
+        this IResourceBuilder<KustoDatabaseResource> builder,
+        params string[] scripts)
+    {
+        ArgumentNullException.ThrowIfNull(builder);
+        ArgumentNullException.ThrowIfNull(scripts);
+
+        if (scripts.Length == 0)
+        {
+            throw new ArgumentException("At least one script is required.", nameof(scripts));
+        }
+
+        if (scripts.Any(string.IsNullOrWhiteSpace))
+        {
+            throw new ArgumentException("A script can't be null, empty or white space.", nameof(scripts));
+        }
+
+        var script = ".execute database script with (ThrowOnErrors = true) <|\n" + string.Join("\n\n", scripts);
+
+        return builder.WithCreationScript(script);
     }
 
     /// <summary>

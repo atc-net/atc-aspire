@@ -91,6 +91,20 @@ var database = kusto
 
 The database itself is always created first; the creation script then runs against it, so the script only needs to define tables, functions, or data.
 
+`WithCreationScript` runs its script as one control command. To run several commands, use `WithCreationScripts`. It runs them in order as one `.execute database script` that stops at the first command that fails:
+
+```csharp
+var database = kusto
+    .AddDatabase("kusto", "iot")
+    .WithCreationScripts(
+        ".create-merge table Telemetry (DeviceId: string, Timestamp: datetime, Value: real)",
+        ".create-or-alter function LatestTelemetry() { Telemetry | summarize arg_max(Timestamp, *) by DeviceId }");
+```
+
+A later call to `WithCreationScript` or `WithCreationScripts` replaces the script.
+
+When the script fails, the database doesn't turn healthy: the error is logged on the database resource and its state becomes `FailedToStart`, so a resource that waits for it with `WaitFor(database)` doesn't start.
+
 ## Configuration
 
 ### Using a Custom Port
