@@ -1,5 +1,7 @@
 global using System.Data;
 global using System.Net;
+global using System.Security.Cryptography;
+global using System.Text;
 global using Aspire.Hosting.ApplicationModel;
 global using Atc.Aspire.Hosting.Azure.Kusto;
 global using Kusto.Cloud.Platform.Utils;

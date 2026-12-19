@@ -72,7 +72,7 @@ The second `databaseName` argument is optional and defaults to the resource name
 
 ### Creation Scripts
 
-Use `WithCreationScript` to run a KQL script against the database once it is created — for example to create tables and seed data. The script runs once per database: when it has completed, the database is marked with the function `AtcAspireCreationCompleted()` in the folder `atc-aspire`, and a database that is kept — on a data volume, or in a container with a persistent lifetime — doesn't run it again. A script that failed or was interrupted runs again on the next start, so prefer idempotent control commands such as `.set-or-replace`. To run the script again, drop the function or remove the volume:
+Use `WithCreationScript` to run a KQL script against the database once it is created — for example to create tables and seed data. The script runs once per database: when it has completed, the database is marked with the function `AtcAspireCreationCompleted()` in the folder `atc-aspire`, and a database that is kept — on a data volume, or in a container with a persistent lifetime — doesn't run it again. A script that failed or was interrupted runs again on the next start, and a temporary error from the emulator can also make it run again, so write commands that can be repeated, such as `.create-merge`, `.create-or-alter` and `.set-or-replace`. The function holds a hash of the script: if the script has changed since it completed on a kept database, it doesn't run, and a warning in the database's log says so. To run the script again, drop the function or remove the volume:
 
 ```csharp
 var database = kusto
@@ -117,7 +117,7 @@ var kusto = builder.AddKustainer("kusto-emulator", httpPort: 9090);
 
 ### Configuring Data Volumes
 
-To keep the databases and their data between AppHost runs, add a named volume. It is mounted at `/kustodata`, where the databases are persisted. When the container is recreated, each database is attached from the volume, and its creation script only runs again if it didn't complete before; remove the volume to start over.
+To keep the databases and their data between AppHost runs, add a named volume. It is mounted at `/kustodata`, where the databases are persisted. When the container is recreated, each database is attached from the volume, and its creation script only runs again if it didn't complete before (if the script has changed since, a warning says so); remove the volume to start over.
 
 ```csharp
 kusto.WithDataVolume();

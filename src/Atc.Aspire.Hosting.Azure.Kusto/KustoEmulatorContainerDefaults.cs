@@ -25,12 +25,24 @@ internal static class KustoEmulatorContainerDefaults
     public const string CreationMarkerFunctionName = "AtcAspireCreationCompleted";
 
     /// <summary>
-    /// The command that writes the creation marker function into the database.
+    /// Builds the command that writes the creation marker function into the database. The function returns
+    /// <paramref name="scriptHash"/>, so a later start can tell whether the creation script has changed since.
     /// </summary>
-    public const string CreateCreationMarkerCommand =
-        ".create-or-alter function with (folder = \"atc-aspire\", docstring = \"Written by Atc.Aspire.Hosting.Azure.Kusto " +
-        "when the database's creation script has completed. Drop it to run the script again on the next start.\") " +
-        CreationMarkerFunctionName + "() { true }";
+    /// <param name="scriptHash">The hash of the creation script, from <see cref="GetScriptHash"/>.</param>
+    /// <returns>The control command.</returns>
+    public static string CreateCreationMarkerCommand(string scriptHash)
+        => ".create-or-alter function with (folder = \"atc-aspire\", docstring = \"Written by Atc.Aspire.Hosting.Azure.Kusto " +
+           "when the database's creation script has completed; returns the script's SHA-256 hash. Drop it to run the " +
+           "script again on the next start.\") " +
+           CreationMarkerFunctionName + "() { \"" + scriptHash + "\" }";
+
+    /// <summary>
+    /// Gets the hash of a creation script that the creation marker function stores.
+    /// </summary>
+    /// <param name="script">The creation script.</param>
+    /// <returns>The script's SHA-256 hash, as lowercase hex.</returns>
+    public static string GetScriptHash(string script)
+        => Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(script)));
 
     /// <summary>
     /// Builds the default database creation command, persisting metadata and data under

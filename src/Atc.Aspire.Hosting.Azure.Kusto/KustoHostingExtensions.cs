@@ -29,6 +29,9 @@ public static partial class KustoHostingExtensions
     [LoggerMessage(Level = LogLevel.Information, Message = "Skipped the custom creation script for database '{DatabaseName}': it has already completed")]
     private static partial void LogSkippedCreationScript(ILogger logger, string databaseName);
 
+    [LoggerMessage(Level = LogLevel.Warning, Message = "Skipped the custom creation script for database '{DatabaseName}': it has changed since it completed on this database, which is kept. Remove the data volume or the container, or drop the function AtcAspireCreationCompleted(), to run it again")]
+    private static partial void LogSkippedChangedCreationScript(ILogger logger, string databaseName);
+
     [LoggerMessage(Level = LogLevel.Debug, Message = "Stopped creating database '{DatabaseName}': the AppHost is stopping")]
     private static partial void LogStoppedCreatingDatabase(ILogger logger, string databaseName);
 
@@ -145,7 +148,13 @@ public static partial class KustoHostingExtensions
     /// is marked with the function <c>AtcAspireCreationCompleted()</c> (folder <c>atc-aspire</c>), and the script doesn't
     /// run again for that database while it is kept: on a data volume (see
     /// <see cref="WithDataVolume(IResourceBuilder{KustoContainerResource}, string?)"/>) or in a container that is reused.
-    /// A script that failed or was interrupted runs again on the next start.
+    /// A script that failed or was interrupted runs again on the next start. A script that has changed since it completed
+    /// doesn't run against the kept database; a warning in the database's log says so.
+    /// <para>
+    /// A script can run more than once, e.g. again after it was interrupted, or when the emulator reports a temporary
+    /// error, so write commands that can be repeated, such as <c>.create-merge</c>, <c>.create-or-alter</c> and
+    /// <c>.set-or-replace</c>.
+    /// </para>
     /// <para>
     /// The script runs as one control command. To run several commands, use
     /// <see cref="WithCreationScripts(IResourceBuilder{KustoDatabaseResource}, string[])"/>. A later call to either method
@@ -175,6 +184,10 @@ public static partial class KustoHostingExtensions
     /// The commands run as one <c>.execute database script</c> that stops at the first command that fails; the database
     /// then fails to start and its health check stays unhealthy. Like <see cref="WithCreationScript"/>, the script runs once
     /// per database, and a later call to either method replaces it.
+    /// <para>
+    /// When the script runs again, the commands before the one that failed have already run once, so write commands that
+    /// can be repeated, such as <c>.create-merge</c>, <c>.create-or-alter</c> and <c>.set-or-replace</c>.
+    /// </para>
     /// </remarks>
     /// <param name="builder">The resource builder to configure.</param>
     /// <param name="scripts">The control commands, e.g. <c>.create-merge table T (a: string)</c>.</param>
@@ -207,8 +220,8 @@ public static partial class KustoHostingExtensions
     /// </summary>
     /// <remarks>
     /// The volume is mounted at <c>/kustodata</c>, where the databases are persisted. When the container is recreated, each
-    /// database is attached from the volume, and its creation script only runs again if it didn't complete before. Remove
-    /// the volume to start over.
+    /// database is attached from the volume, and its creation script only runs again if it didn't complete before; if the
+    /// script has changed since, a warning says so. Remove the volume to start over.
     /// </remarks>
     /// <param name="builder">The resource builder.</param>
     /// <param name="name">The name of the volume. Defaults to an auto-generated name based on the application and resource names.</param>
@@ -367,25 +380,7 @@ public static partial class KustoHostingExtensions
             //    database, and mark the database when it has. A script that failed or was interrupted runs again.
             if (customScript is not null)
             {
-                if (isKept &&
-                    await HasCreationMarkerAsync(adminProvider, databaseName, crp, cancellationToken).ConfigureAwait(false))
-                {
-                    LogSkippedCreationScript(logger, databaseName);
-                }
-                else
-                {
-                    LogExecutingCreationScript(logger, databaseName);
-
-                    await KustoEmulatorResiliencePipelines.Default.ExecuteAsync(
-                        async _ => await adminProvider.ExecuteControlCommandAsync(databaseName, customScript, crp).ConfigureAwait(false),
-                        cancellationToken).ConfigureAwait(false);
-
-                    await KustoEmulatorResiliencePipelines.Default.ExecuteAsync(
-                        async _ => await adminProvider.ExecuteControlCommandAsync(databaseName, KustoEmulatorContainerDefaults.CreateCreationMarkerCommand, crp).ConfigureAwait(false),
-                        cancellationToken).ConfigureAwait(false);
-
-                    LogCompletedCreationScript(logger, databaseName);
-                }
+                await RunCreationScriptAsync(adminProvider, databaseName, customScript, isKept, crp, logger, cancellationToken).ConfigureAwait(false);
             }
 
             databaseResource.CreationStatus = KustoDatabaseCreationStatus.Ready;
@@ -420,7 +415,55 @@ public static partial class KustoHostingExtensions
         return ContainsRow(reader, "DatabaseName", databaseName);
     }
 
-    private static async Task<bool> HasCreationMarkerAsync(
+    private static async Task RunCreationScriptAsync(
+        ICslAdminProvider adminProvider,
+        string databaseName,
+        string customScript,
+        bool isKept,
+        ClientRequestProperties crp,
+        ILogger logger,
+        CancellationToken cancellationToken)
+    {
+        var scriptHash = KustoEmulatorContainerDefaults.GetScriptHash(customScript);
+        var completedScriptHash = isKept
+            ? await GetCompletedScriptHashAsync(adminProvider, databaseName, crp, cancellationToken).ConfigureAwait(false)
+            : null;
+
+        if (completedScriptHash is not null)
+        {
+            // A changed script isn't run against a database that has data: it could fail on commands that already ran,
+            // e.g. .create table.
+            if (completedScriptHash.Contains(scriptHash, StringComparison.Ordinal))
+            {
+                LogSkippedCreationScript(logger, databaseName);
+            }
+            else
+            {
+                LogSkippedChangedCreationScript(logger, databaseName);
+            }
+
+            return;
+        }
+
+        LogExecutingCreationScript(logger, databaseName);
+
+        await KustoEmulatorResiliencePipelines.Default.ExecuteAsync(
+            async _ => await adminProvider.ExecuteControlCommandAsync(databaseName, customScript, crp).ConfigureAwait(false),
+            cancellationToken).ConfigureAwait(false);
+
+        await KustoEmulatorResiliencePipelines.Default.ExecuteAsync(
+            async _ => await adminProvider.ExecuteControlCommandAsync(databaseName, KustoEmulatorContainerDefaults.CreateCreationMarkerCommand(scriptHash), crp).ConfigureAwait(false),
+            cancellationToken).ConfigureAwait(false);
+
+        LogCompletedCreationScript(logger, databaseName);
+    }
+
+    /// <summary>
+    /// Gets the body of the database's creation marker function, which holds the hash of the creation script that
+    /// completed.
+    /// </summary>
+    /// <returns>The function's body; or <see langword="null"/> when the database has no creation marker.</returns>
+    private static async Task<string?> GetCompletedScriptHashAsync(
         ICslAdminProvider adminProvider,
         string databaseName,
         ClientRequestProperties crp,
@@ -430,7 +473,18 @@ public static partial class KustoHostingExtensions
             async _ => await adminProvider.ExecuteControlCommandAsync(databaseName, ".show functions", crp).ConfigureAwait(false),
             cancellationToken).ConfigureAwait(false);
 
-        return ContainsRow(reader, "Name", KustoEmulatorContainerDefaults.CreationMarkerFunctionName);
+        var nameOrdinal = reader.GetOrdinal("Name");
+        var bodyOrdinal = reader.GetOrdinal("Body");
+
+        while (reader.Read())
+        {
+            if (string.Equals(reader.GetString(nameOrdinal), KustoEmulatorContainerDefaults.CreationMarkerFunctionName, StringComparison.Ordinal))
+            {
+                return reader.GetString(bodyOrdinal);
+            }
+        }
+
+        return null;
     }
 
     private static bool ContainsRow(
