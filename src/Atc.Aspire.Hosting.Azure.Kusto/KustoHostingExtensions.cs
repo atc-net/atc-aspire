@@ -5,39 +5,6 @@ namespace Aspire.Hosting;
 /// </summary>
 public static partial class KustoHostingExtensions
 {
-    [LoggerMessage(Level = LogLevel.Debug, Message = "Creating database '{DatabaseName}'")]
-    private static partial void LogCreatingDatabase(ILogger logger, string databaseName);
-
-    [LoggerMessage(Level = LogLevel.Debug, Message = "Database '{DatabaseName}' created successfully")]
-    private static partial void LogDatabaseCreated(ILogger logger, string databaseName);
-
-    [LoggerMessage(Level = LogLevel.Information, Message = "Executing custom creation script for database '{DatabaseName}'")]
-    private static partial void LogExecutingCreationScript(ILogger logger, string databaseName);
-
-    [LoggerMessage(Level = LogLevel.Information, Message = "Completed custom creation script for database '{DatabaseName}'")]
-    private static partial void LogCompletedCreationScript(ILogger logger, string databaseName);
-
-    [LoggerMessage(Level = LogLevel.Information, Message = "Attached existing database '{DatabaseName}' from the data volume")]
-    private static partial void LogAttachedDatabase(ILogger logger, string databaseName);
-
-    [LoggerMessage(Level = LogLevel.Debug, Message = "No database '{DatabaseName}' to attach from the data volume: {Reason}")]
-    private static partial void LogNoDatabaseToAttach(ILogger logger, string databaseName, string reason);
-
-    [LoggerMessage(Level = LogLevel.Information, Message = "Database '{DatabaseName}' already exists")]
-    private static partial void LogDatabaseExists(ILogger logger, string databaseName);
-
-    [LoggerMessage(Level = LogLevel.Information, Message = "Skipped the custom creation script for database '{DatabaseName}': it has already completed")]
-    private static partial void LogSkippedCreationScript(ILogger logger, string databaseName);
-
-    [LoggerMessage(Level = LogLevel.Warning, Message = "Skipped the custom creation script for database '{DatabaseName}': it has changed since it completed on this database, which is kept. Remove the data volume or the container, or drop the function AtcAspireCreationCompleted(), to run it again")]
-    private static partial void LogSkippedChangedCreationScript(ILogger logger, string databaseName);
-
-    [LoggerMessage(Level = LogLevel.Debug, Message = "Stopped creating database '{DatabaseName}': the AppHost is stopping")]
-    private static partial void LogStoppedCreatingDatabase(ILogger logger, string databaseName);
-
-    [LoggerMessage(Level = LogLevel.Error, Message = "Failed to create database '{DatabaseName}'")]
-    private static partial void LogFailedToCreateDatabase(ILogger logger, Exception exception, string databaseName);
-
     /// <summary>
     /// Adds a Kustainer (Kusto emulator) resource to the application model.
     /// </summary>
@@ -340,7 +307,7 @@ public static partial class KustoHostingExtensions
         var databaseName = databaseResource.DatabaseName;
         var customScript = databaseResource.GetCreationScript();
 
-        LogCreatingDatabase(logger, databaseName);
+        logger.LogCreatingDatabase(databaseName);
 
         // The database's health check reports it unhealthy until the database and its creation script are done.
         databaseResource.CreationStatus = KustoDatabaseCreationStatus.Creating;
@@ -353,7 +320,7 @@ public static partial class KustoHostingExtensions
 
             if (isKept)
             {
-                LogDatabaseExists(logger, databaseName);
+                logger.LogDatabaseExists(databaseName);
             }
 
             // 2. Otherwise, with a data volume, a database from an earlier run is attached from it, with its data.
@@ -361,7 +328,7 @@ public static partial class KustoHostingExtensions
                 HasDataVolume(databaseResource.Parent) &&
                 await TryAttachDatabaseAsync(adminProvider, databaseName, crp, logger, cancellationToken).ConfigureAwait(false))
             {
-                LogAttachedDatabase(logger, databaseName);
+                logger.LogAttachedDatabase(databaseName);
                 isKept = true;
             }
 
@@ -373,7 +340,7 @@ public static partial class KustoHostingExtensions
                     async _ => await adminProvider.ExecuteControlCommandAsync(databaseName, createDatabaseCommand, crp).ConfigureAwait(false),
                     cancellationToken).ConfigureAwait(false);
 
-                LogDatabaseCreated(logger, databaseName);
+                logger.LogDatabaseCreated(databaseName);
             }
 
             // 4. Run the custom creation script (tables, functions, seed data), unless it has already completed for a kept
@@ -389,12 +356,12 @@ public static partial class KustoHostingExtensions
         {
             // Not a failure: the AppHost is stopping. The Kusto client can't be cancelled, so whatever it throws once the
             // token is cancelled ends up here; the database stays reported as being created.
-            LogStoppedCreatingDatabase(logger, databaseName);
+            logger.LogStoppedCreatingDatabase(databaseName);
         }
         catch (Exception e)
         {
             databaseResource.CreationStatus = KustoDatabaseCreationStatus.Failed(e.Message);
-            LogFailedToCreateDatabase(logger, e, databaseName);
+            logger.LogFailedToCreateDatabase(e, databaseName);
             await rns.PublishUpdateAsync(databaseResource, state => state with
             {
                 State = KnownResourceStates.FailedToStart,
@@ -435,17 +402,17 @@ public static partial class KustoHostingExtensions
             // e.g. .create table.
             if (completedScriptHash.Contains(scriptHash, StringComparison.Ordinal))
             {
-                LogSkippedCreationScript(logger, databaseName);
+                logger.LogSkippedCreationScript(databaseName);
             }
             else
             {
-                LogSkippedChangedCreationScript(logger, databaseName);
+                logger.LogSkippedChangedCreationScript(databaseName);
             }
 
             return;
         }
 
-        LogExecutingCreationScript(logger, databaseName);
+        logger.LogExecutingCreationScript(databaseName);
 
         await KustoEmulatorResiliencePipelines.Default.ExecuteAsync(
             async _ => await adminProvider.ExecuteControlCommandAsync(databaseName, customScript, crp).ConfigureAwait(false),
@@ -455,7 +422,7 @@ public static partial class KustoHostingExtensions
             async _ => await adminProvider.ExecuteControlCommandAsync(databaseName, KustoEmulatorContainerDefaults.CreateCreationMarkerCommand(scriptHash), crp).ConfigureAwait(false),
             cancellationToken).ConfigureAwait(false);
 
-        LogCompletedCreationScript(logger, databaseName);
+        logger.LogCompletedCreationScript(databaseName);
     }
 
     /// <summary>
@@ -537,7 +504,7 @@ public static partial class KustoHostingExtensions
         catch (KustoException ex) when (ex.FailureCode == (int)HttpStatusCode.NotFound)
         {
             // "Persistent storage path '.../md' does not exist": the volume has no such database yet.
-            LogNoDatabaseToAttach(logger, databaseName, ex.Message);
+            logger.LogNoDatabaseToAttach(databaseName, ex.Message);
             return false;
         }
         catch (KustoException ex)
