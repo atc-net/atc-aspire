@@ -28,4 +28,13 @@
     <PackageReference Include="MartinCostello.Logging.XUnit.v3" Version="0.7.1" />
   </ItemGroup>
 
+  <ItemGroup Label="Temporary">
+    <!--
+      YamlDotNet 18.1.0 is pulled in by Aspire.Hosting.Testing 13.6.5
+      and has a known vulnerability: https://github.com/advisories/GHSA-r5w3-c3gf-w53h
+      Remove this direct reference when Aspire pulls in a patched version.
+    -->
+    <PackageReference Include="YamlDotNet" Version="18.1.2" />
+  </ItemGroup>
+
 </Project>
