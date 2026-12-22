@@ -4,7 +4,7 @@
 
 Helpers for testing [Aspire](https://aspire.dev) AppHosts and resources with [xunit.v3](https://xunit.net/):
 
-- A fixture that starts your AppHost once for a test class or collection, with the AppHost's and the resources' logs in the test output.
+- A fixture that starts your AppHost once for a test class or collection, with the AppHost's and the resources' logs in the test output, and with its own containers and volumes, so the tests can't touch the data you develop with.
 - A builder for an application built inside a test, with random ports, unique resource names and no dashboard.
 - Waiting until a resource has logged a text.
 - Starting a resource, e.g. a job added with `WithExplicitStart()`, and waiting for that run's exit code.
@@ -20,6 +20,8 @@ Helpers for testing [Aspire](https://aspire.dev) AppHosts and resources with [xu
   - [One AppHost for a test class](#one-apphost-for-a-test-class)
   - [One AppHost for several test classes](#one-apphost-for-several-test-classes)
   - [What the fixture does](#what-the-fixture-does)
+  - [Containers and volumes of its own](#containers-and-volumes-of-its-own)
+  - [Changing the AppHost for the tests](#changing-the-apphost-for-the-tests)
 - [Building an application in a test](#building-an-application-in-a-test)
 - [Waiting for a log text](#waiting-for-a-log-text)
 - [Running a resource and waiting for its exit](#running-a-resource-and-waiting-for-its-exit)
@@ -53,7 +55,7 @@ Tests that start an AppHost with containers need Docker (or Podman) running.
 
 # Testing an AppHost
 
-`AspireIntegrationTestFixture<TEntryPoint>` builds and starts your AppHost, as `dotnet run` would, and stops it when the tests are done. `TEntryPoint` is the AppHost's `Projects` type.
+`AspireIntegrationTestFixture<TEntryPoint>` builds and starts your AppHost and stops it when the tests are done. It runs the AppHost's own code, but with [containers and volumes of its own](#containers-and-volumes-of-its-own). `TEntryPoint` is the AppHost's `Projects` type.
 
 ## One AppHost for a test class
 
@@ -109,6 +111,115 @@ The test classes of a collection don't run in parallel, so tests that change sha
 - The AppHost's logs and the resources' console logs go to the running test's output; see [Logs in the test output](#logs-in-the-test-output). With the environment variable `RUNNER_DEBUG=1`, e.g. when re-running a GitHub Actions job with debug logging, the level is `Trace` instead of `Information`.
 - `HttpClient`s get no resilience handler. A handler would retry a failing request, health checks included, and hide a failing resource behind the retries.
 - An error while the AppHost stops doesn't fail the tests.
+
+## Containers and volumes of its own
+
+**Tests always get their own containers, with new and empty volumes.** They never write to the volumes of the AppHost you develop with, and there is nothing to set up.
+
+### Why the tests don't use your volumes
+
+An AppHost for development usually keeps its data, so you don't have to start over every time you run it:
+
+```csharp
+builder.AddPostgres("postgres")
+    .WithDataVolume("myapp-data")
+    .WithLifetime(ContainerLifetime.Persistent)
+    .AddDatabase("tododb");
+```
+
+That is just what you want while developing, and just what you don't want in a test. If the tests used `myapp-data` too, a database container for the tests and one for development could write to the same files at the same time. A database isn't made for that: it can corrupt the data so badly that it doesn't start again.
+
+"Then I'll stop the AppHost before I run the tests" sounds like the answer, but it isn't enough. **A persistent container keeps running after its AppHost has stopped**: that is what the persistent lifetime is for. You would have to stop the AppHost, and then find and stop its containers, before every test run. So would everyone on the team, and every tool and AI agent that runs `dotnet test`. Forgetting it once can cost you your database.
+
+With volumes of its own, a test run:
+
+- **Can't damage your data.** Whatever a test writes, deletes or breaks, `myapp-data` isn't involved.
+- **Gives the same result everywhere.** Every run starts empty, on your machine, on a colleague's and on a build server. A test can't pass only because of a row you added by hand last week.
+- **Cleans up after itself.** The containers and volumes are removed when the tests are done.
+
+The price is that the AppHost or the tests have to create the data the tests need. The tables, for example, can come from a migration job in the AppHost.
+
+### Example
+
+The database in this test is empty when it starts, so the test creates its own data and knows exactly what to expect:
+
+```csharp
+public sealed class CreateTodoTests(AspireIntegrationTestFixture<Projects.MyApp_AppHost> fixture)
+    : IClassFixture<AspireIntegrationTestFixture<Projects.MyApp_AppHost>>
+{
+    [Fact]
+    public async Task CreatedTodo_IsTheOnlyTodo()
+    {
+        var cancellationToken = TestContext.Current.CancellationToken;
+        await fixture.ResourceNotificationService.WaitForResourceHealthyAsync("apiservice", cancellationToken);
+        using var httpClient = fixture.CreateHttpClient("apiservice");
+
+        await httpClient.PostAsJsonAsync("/todo", new { Title = "Buy milk" }, cancellationToken);
+        var todos = await httpClient.GetFromJsonAsync<List<Todo>>("/todo", cancellationToken);
+
+        // Exactly one, however many todos there are in 'myapp-data'.
+        Assert.Single(todos!);
+    }
+}
+```
+
+### What the fixture changes
+
+The fixture changes the resources when the AppHost calls `builder.Build()`, after it has added them:
+
+| In the AppHost | In the test run |
+|---|---|
+| A persistent lifetime, on any resource | A session lifetime: the resource is removed when the fixture is disposed. |
+| A container name (`WithContainerName`) | A unique name. |
+| A named volume (`WithVolume`, `WithDataVolume`) | A new, empty volume named `{volume}-{random}`. Containers that share a volume share the new one, and a container that is restarted keeps it. It is removed when the fixture is disposed. |
+| A named volume that is only mounted read-only | The same volume: the test run can't change it. |
+| A bind mount (`WithBindMount`, `WithDataBindMount`) | The same directory, as it often has configuration or seed files. |
+
+If a test run is killed, e.g. when you stop the debugger, its containers are removed but its volumes are left behind. Remove them with `docker volume rm`.
+
+### Running the tests while the AppHost is running
+
+Your volumes are safe, but some tests can still fail, because a few things can't be used twice at the same time. If that happens, stop the AppHost and run the tests again, or [change the resource for the tests](#changing-the-apphost-for-the-tests):
+
+- **Fixed ports without a proxy.** Aspire gives endpoints random ports in a test run, but not an endpoint with `isProxied: false` and a fixed port. Its container can't start while the AppHost uses the port.
+- **Tools that allow one process per folder.** The projects and apps run from the same source folders. Vite's dev server, for example, stops with "Found another Vite dev process for this project".
+
+These are shared with the AppHost, so don't let the tests write to them:
+
+- The directories of writable bind mounts.
+- The local directory Aspire gives a project or executable for `WithVolume(name, target, env)`.
+
+And two things to know about the AppHost's own code:
+
+- A container that finds another one by the name from `WithContainerName` can't find it in a test run. Use the resource's name instead, which works in both.
+- Containers and volumes that are added after `builder.Build()`, e.g. in a `BeforeStartEvent` handler, are not changed. They are the AppHost's own.
+
+## Changing the AppHost for the tests
+
+The fixture runs the AppHost's own code, but a test run sometimes needs something different: another setting, or one resource less. Derive from the fixture and override one of these methods, so the AppHost needs no code for the tests:
+
+| Method | When the fixture calls it | Use it to |
+|---|---|---|
+| `ConfigureBuilder` | After the AppHost has called `DistributedApplication.CreateBuilder(args)`, before it adds its resources. | Set configuration the AppHost reads, or add services. |
+| `ConfigureResources` | When the AppHost calls `builder.Build()`, after it has added all its resources. | Change, add or remove resources. |
+
+For example, a fixture that sets a parameter and leaves out a resource the tests don't need:
+
+```csharp
+public sealed class MyAppFixture : AspireIntegrationTestFixture<Projects.MyApp_AppHost>
+{
+    protected override void ConfigureBuilder(DistributedApplicationBuilder applicationBuilder)
+        => applicationBuilder.Configuration["Parameters:api-key"] = "test-key";
+
+    protected override void ConfigureResources(DistributedApplicationBuilder applicationBuilder)
+    {
+        var adminTool = applicationBuilder.Resources.Single(x => x.Name == "admin-tool");
+        applicationBuilder.Resources.Remove(adminTool);
+    }
+}
+```
+
+Both methods are empty in the fixture, so there is no base method to call. The fixture gives the test run its own containers and volumes after `ConfigureResources`, so that includes the resources you add or change there.
 
 # Building an application in a test
 
@@ -189,6 +300,8 @@ To see less from an application built in the test, add a filter: `builder.Servic
 | Member | Description |
 |---|---|
 | `AspireIntegrationTestFixture<TEntryPoint>` | An xunit class or collection fixture that starts the AppHost `TEntryPoint`. |
+| `AspireIntegrationTestFixture.ConfigureBuilder(DistributedApplicationBuilder applicationBuilder)` | Override it to change the builder before the AppHost adds its resources. |
+| `AspireIntegrationTestFixture.ConfigureResources(DistributedApplicationBuilder applicationBuilder)` | Override it to change, add or remove resources after the AppHost has added its own. |
 | `AspireIntegrationTestFixture.App` | The started `DistributedApplication`. |
 | `AspireIntegrationTestFixture.ResourceNotificationService` | The application's `ResourceNotificationService`. |
 | `TestDistributedApplicationBuilder.Create<TAppHost>(ITestOutputHelper testOutputHelper, params string[] args)` | A builder for an application built in the test, logging to the test output. |

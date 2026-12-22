@@ -8,6 +8,7 @@
   <ItemGroup>
     <ProjectReference Include="..\..\sample\Atc.Aspire.Hosting.Azure.Kusto.AppHost\Atc.Aspire.Hosting.Azure.Kusto.AppHost.csproj" />
     <ProjectReference Include="..\..\src\Atc.Aspire.Testing\Atc.Aspire.Testing.csproj" />
+    <ProjectReference Include="..\Atc.Aspire.Testing.Tests.AppHost\Atc.Aspire.Testing.Tests.AppHost.csproj" />
   </ItemGroup>
 
 </Project>
