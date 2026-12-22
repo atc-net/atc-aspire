@@ -25,5 +25,6 @@
     <Project Path="test/Atc.Aspire.Hosting.Azure.IoTEdge.Tests/Atc.Aspire.Hosting.Azure.IoTEdge.Tests.csproj" />
     <Project Path="test/Atc.Aspire.Hosting.Azure.IoTHub.Tests/Atc.Aspire.Hosting.Azure.IoTHub.Tests.csproj" />
     <Project Path="test/Atc.Aspire.Testing.Tests/Atc.Aspire.Testing.Tests.csproj" />
+    <Project Path="test/Atc.Aspire.Testing.Tests.AppHost/Atc.Aspire.Testing.Tests.AppHost.csproj" />
   </Folder>
 </Solution>
