@@ -11,7 +11,10 @@ public sealed class EdgeHubHealthCheckTests : IDisposable
             ["localhost"]);
 
     public void Dispose()
-        => certificateDirectory.Delete(recursive: true);
+    {
+        RemoveCertificatesFromWindowsStore();
+        certificateDirectory.Delete(recursive: true);
+    }
 
     [Fact]
     public async Task CheckHealthAsync_NothingListening_ReturnsUnhealthy()
@@ -114,6 +117,47 @@ public sealed class EdgeHubHealthCheckTests : IDisposable
                 ServerCertificateContext = SslStreamCertificateContext.Create(serverCertificate, chain, offline: true),
             },
             cancellationToken);
+    }
+
+    /// <summary>
+    /// Removes the CA certificates of this test from the Windows certificate store.
+    /// </summary>
+    /// <remarks>
+    /// On Windows, <see cref="SslStreamCertificateContext"/> adds them to the store and leaves them there. Each test
+    /// has new certificates with the same names, and with enough of them Windows can no longer build a chain.
+    /// </remarks>
+    private void RemoveCertificatesFromWindowsStore()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        var added = new X509Certificate2Collection();
+
+        foreach (var file in certificateDirectory.EnumerateFiles(EdgeHubCertificateFiles.ChainCertificateFileName, SearchOption.AllDirectories))
+        {
+            added.ImportFromPemFile(file.FullName);
+        }
+
+        // .NET uses the machine's store when it has access to it, and otherwise the user's.
+        foreach (var location in new[] { StoreLocation.LocalMachine, StoreLocation.CurrentUser })
+        {
+            using var store = new X509Store(StoreName.CertificateAuthority, location);
+
+            try
+            {
+                store.Open(OpenFlags.ReadWrite);
+            }
+            catch (CryptographicException)
+            {
+                // No access to the machine's store, so .NET couldn't add anything to it either.
+                continue;
+            }
+
+            // Does nothing for a certificate that isn't in the store.
+            store.RemoveRange(added);
+        }
     }
 
     private static int GetFreePort()
