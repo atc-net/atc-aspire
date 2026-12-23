@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.6.1](https://github.com/atc-net/atc-aspire/compare/Atc.Aspire.Hosting.Azure.Kusto@v1.6.0...Atc.Aspire.Hosting.Azure.Kusto@v1.6.1) (2026-12-23)
+
+
+### Upgrades
+
+* **deps:** pin YamlDotNet 18.1.2 ([f1c0b33](https://github.com/atc-net/atc-aspire/commit/f1c0b339bedbc251911fbefb438c39ffe47b24cf))
+
 ## [1.6.0](https://github.com/atc-net/atc-aspire/compare/Atc.Aspire.Hosting.Azure.Kusto@v1.5.2...Atc.Aspire.Hosting.Azure.Kusto@v1.6.0) (2026-12-19)
 
 
