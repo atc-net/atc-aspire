@@ -3,6 +3,6 @@
   "src/Atc.Aspire.Hosting": "1.2.0",
   "src/Atc.Aspire.Hosting.Azure.Kusto": "1.6.0",
   "src/Atc.Aspire.Hosting.Azure.IoTEdge": "1.1.2",
-  "src/Atc.Aspire.Hosting.Azure.IoTHub": "1.1.1",
+  "src/Atc.Aspire.Hosting.Azure.IoTHub": "1.1.2",
   "src/Atc.Aspire.Testing": "1.2.0"
 }
